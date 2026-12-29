@@ -1563,15 +1563,14 @@
           const st = this.receiverStatus.get(`${receivers[i].x},${receivers[i].y}`);
           if (!st || !st.lit) { allLit = false; break; }
         }
-        if (allLit) return true;
+        return allLit;
       }
-      // Fallback: check if explicit P & A filters both match their solution angles
-      const pNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "polarizer");
-      const aNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "analyzer");
-      if (pNode && aNode) {
-        const pOk = pNode.solution === undefined || pNode.angle === pNode.solution;
-        const aOk = aNode.solution === undefined || aNode.angle === aNode.solution;
-        if (pOk && aOk) return true;
+      // Fallback if a level has no receivers: require EVERY P/A filter node to match its solution
+      const paNodes = this.tiles.filter(
+        (t) => t.type === "polarizer" && (t.role === "polarizer" || t.role === "analyzer")
+      );
+      if (paNodes.length > 0) {
+        return paNodes.every((n) => n.solution === undefined || n.angle === n.solution);
       }
       return false;
     }
