@@ -122,6 +122,7 @@
       this.viewH = 700;
       this.board = { ox: 0, oy: 0, cell: 80, cols: 5, rows: 3, ringR: 260, cx: 500, cy: 350 };
       this.hoverKey = null;
+      this.selectedKey = null;
       this.hintKey = null;
       this.hintTimer = 0;
       this.time = 0;
@@ -263,6 +264,7 @@
         this.updateInspector(null);
       });
       this.canvas.addEventListener("pointerdown", (e) => this.onPointerDown(e));
+      this.canvas.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
       this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
       const startPlay = () => {
@@ -380,7 +382,6 @@
         }
         const key = e.key.toLowerCase();
         if (key === "r") {
-          this.elWinOverlay.classList.add("hidden");
           this.resetLevel();
         } else if (key === "z") {
           this.undo();
@@ -389,14 +390,21 @@
         } else if (key === "m") {
           this.audio.toggleMute();
           this.updateAudioIcon();
-        } else if (e.key === "ArrowRight") {
+        } else if (e.key === "Tab") {
+          e.preventDefault();
+          this.cycleSelection(e.shiftKey ? -1 : 1);
+        } else if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+          e.preventDefault();
+          this.rotateSelected(false); // CW (+45°)
+        } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+          e.preventDefault();
+          this.rotateSelected(true); // CCW (-45°)
+        } else if (e.key === "]") {
           if (this.currentLevelIdx + 1 < this.levels.length) {
-            this.elWinOverlay.classList.add("hidden");
             this.loadLevel(this.currentLevelIdx + 1, true);
           }
-        } else if (e.key === "ArrowLeft") {
+        } else if (e.key === "[") {
           if (this.currentLevelIdx > 0) {
-            this.elWinOverlay.classList.add("hidden");
             this.loadLevel(this.currentLevelIdx - 1, true);
           }
         } else if (e.key === "Escape") {
@@ -485,6 +493,7 @@
 
       this.computeLayout();
       this.buildDesertRuins(idx);
+      this.selectDefaultFilter();
       this.traceOptics(false);
       if (enterState) {
         this.setState(levelStateForIndex(idx));
@@ -654,18 +663,47 @@
       this.updateInspector(tile);
     }
 
-    onPointerDown(e) {
+    getRotatableTiles() {
+      const polarizers = this.tiles.filter((t) => isRotatable(t) && t.type === "polarizer");
+      const others = this.tiles.filter((t) => isRotatable(t) && t.type !== "polarizer");
+      return polarizers.concat(others);
+    }
+
+    selectDefaultFilter() {
+      const list = this.getRotatableTiles();
+      this.selectedKey = list.length > 0 ? `${list[0].x},${list[0].y}` : null;
+    }
+
+    cycleSelection(dir = 1) {
       if (!this.started || this.won || this.gameOver) return;
       if (!this.elLevelsOverlay.classList.contains("hidden")) return;
-      this.audio.ensureContext();
-      const hit = this.pickCell(e.clientX, e.clientY);
-      if (!hit) return;
-      const tile = this.tileMap.get(hit.key);
-      if (!isRotatable(tile)) return;
+      const list = this.getRotatableTiles();
+      if (list.length === 0) return;
+      const curIdx = list.findIndex((t) => `${t.x},${t.y}` === this.selectedKey);
+      const nextIdx = curIdx === -1 ? 0 : (curIdx + dir + list.length) % list.length;
+      const nextTile = list[nextIdx];
+      this.selectedKey = `${nextTile.x},${nextTile.y}`;
+      this.audio.playClick(1.22);
+      const pos = this.cellCenter(nextTile.x, nextTile.y);
+      this.shockwaves.push({
+        x: pos.x,
+        y: pos.y,
+        r: this.board.cell * 0.25,
+        maxR: this.board.cell * 0.65,
+        color: "#5ef2e4",
+        life: 0.75,
+      });
+      this.updateInspector(nextTile);
+    }
 
-      const reverse = e.button === 2 || e.shiftKey;
+    rotateTile(tile, reverse = false) {
+      if (!tile || !isRotatable(tile) || this.won || this.gameOver) return;
+      this.audio.ensureContext();
+      const key = `${tile.x},${tile.y}`;
+      this.selectedKey = key;
+
       const prevVal = tile.type === "polarizer" ? tile.angle : tile.state;
-      this.history.push({ key: hit.key, val: prevVal });
+      this.history.push({ key, val: prevVal });
 
       if (tile.type === "polarizer") {
         tile.angle = normAngle180(tile.angle + (reverse ? -45 : 45));
@@ -674,7 +712,7 @@
       }
 
       this.moves += 1;
-      if (this.hintKey === hit.key) {
+      if (this.hintKey === key) {
         this.hintKey = null;
         this.hintTimer = 0;
       }
@@ -686,6 +724,43 @@
       this.traceOptics(true);
       this.updateHUD();
       this.updateInspector(tile);
+    }
+
+    rotateSelected(reverse = false) {
+      if (!this.started || this.won || this.gameOver) return;
+      if (!this.elLevelsOverlay.classList.contains("hidden")) return;
+      let tile = this.selectedKey ? this.tileMap.get(this.selectedKey) : null;
+      if (!isRotatable(tile)) {
+        this.selectDefaultFilter();
+        tile = this.selectedKey ? this.tileMap.get(this.selectedKey) : null;
+      }
+      if (tile) this.rotateTile(tile, reverse);
+    }
+
+    onPointerDown(e) {
+      if (!this.started || this.won || this.gameOver) return;
+      if (!this.elLevelsOverlay.classList.contains("hidden")) return;
+      const hit = this.pickCell(e.clientX, e.clientY);
+      if (!hit) return;
+      const tile = this.tileMap.get(hit.key);
+      if (!isRotatable(tile)) return;
+
+      const reverse = e.button === 2 || e.shiftKey;
+      this.rotateTile(tile, reverse);
+    }
+
+    onWheel(e) {
+      if (!this.started || this.won || this.gameOver) return;
+      if (!this.elLevelsOverlay.classList.contains("hidden")) return;
+      e.preventDefault();
+      const hit = this.pickCell(e.clientX, e.clientY);
+      let tile = hit ? this.tileMap.get(hit.key) : null;
+      if (!isRotatable(tile)) {
+        tile = this.selectedKey ? this.tileMap.get(this.selectedKey) : null;
+      }
+      if (!isRotatable(tile)) return;
+      const reverse = e.deltaY < 0;
+      this.rotateTile(tile, reverse);
     }
 
     traceOptics(withEffects = false) {
@@ -1048,7 +1123,7 @@
 
     updateInspector(tile) {
       if (!tile) {
-        this.elInspectorText.textContent = "Click rotatable optical mounts to turn · Right-click reverses";
+        this.elInspectorText.textContent = "Click / Wheel / Arrow Keys rotate · Tab switches cross-filter";
         this.elInspectorDot.style.background = "#d4a656";
         this.elInspectorDot.style.boxShadow = "0 0 8px #d4a656";
         return;
@@ -1844,8 +1919,36 @@
           ctx.restore();
         }
 
+        // Selected cross-filter reticle (controlled by Arrow Keys / Wheel / Click)
+        const isSelected = key === this.selectedKey && isRotatable(tile) && !this.won && !this.gameOver;
+        if (isSelected) {
+          const sp = 0.6 + 0.4 * Math.sin(this.time * 4.5);
+          ctx.save();
+          ctx.strokeStyle = `rgba(94, 242, 228, ${0.48 + 0.34 * sp})`;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash([8, 6]);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, r * 1.18, -this.time * 0.4, -this.time * 0.4 + Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Tiny left/right directional rotation chevron ticks indicating arrow-key control
+          ctx.fillStyle = `rgba(247, 216, 148, ${0.65 + 0.3 * sp})`;
+          [-1, 1].forEach((side) => {
+            const tx = p.x + side * r * 1.32;
+            const ty = p.y;
+            ctx.beginPath();
+            ctx.moveTo(tx + side * 4, ty);
+            ctx.lineTo(tx - side * 2, ty - 4);
+            ctx.lineTo(tx - side * 2, ty + 4);
+            ctx.closePath();
+            ctx.fill();
+          });
+          ctx.restore();
+        }
+
         // Hover reticle
-        if (isHover) {
+        if (isHover && !isSelected) {
           ctx.save();
           ctx.strokeStyle = "rgba(242, 207, 131, 0.72)";
           ctx.lineWidth = 1.8;

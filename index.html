@@ -82,11 +82,11 @@
       <div class="bottom-dock" id="bottom-dock" aria-label="Player controls and optical inspector">
         <div class="inspector-bar" id="inspector-bar">
           <span class="inspector-dot" id="inspector-dot"></span>
-          <span id="inspector-text">Click rotatable optical mounts to turn · Right-click reverses</span>
+          <span id="inspector-text">Click / Wheel / Arrow Keys rotate · Tab switches cross-filter</span>
         </div>
 
         <div class="controls-row" role="toolbar" aria-label="Chamber controls">
-          <button class="ctrl-btn" id="btn-prev-level" title="Previous Chamber (←)" aria-label="Previous chamber">
+          <button class="ctrl-btn" id="btn-prev-level" title="Previous Chamber ([)" aria-label="Previous chamber">
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
             <span class="ctrl-label">Prev</span>
           </button>
@@ -102,7 +102,7 @@
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
             <span class="ctrl-label">Reset</span>
           </button>
-          <button class="ctrl-btn" id="btn-next-level" title="Next Chamber (→)" aria-label="Next chamber">
+          <button class="ctrl-btn" id="btn-next-level" title="Next Chamber (])" aria-label="Next chamber">
             <span class="ctrl-label">Next</span>
             <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
@@ -228,8 +228,10 @@
           </div>
 
           <div class="inst-controls">
-            <span><kbd>Click</kbd> Rotate / Flip</span>
+            <span><kbd>Click</kbd> / <kbd>Wheel</kbd> Rotate</span>
             <span><kbd>Right-Click</kbd> Reverse</span>
+            <span><kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> Rotate Filter</span>
+            <span><kbd>Tab</kbd> Next Filter</span>
             <span><kbd>H</kbd> Hint</span>
             <span><kbd>Z</kbd> Undo</span>
             <span><kbd>R</kbd> Reset</span>
