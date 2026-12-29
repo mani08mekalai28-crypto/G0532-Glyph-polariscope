@@ -2591,129 +2591,125 @@
       ctx.restore();
     }
 
-    // Highlighted photoelastic birefringent transparent bridge between Polarizer (P) and Analyzer (A)
+    // Highlighted photoelastic birefringent transparent bridge(s) between Polarizer (P) and Analyzer (A)
     drawTwoNodeBridgeChamber(ctx) {
-      const span = this.level && this.level.bridgeSpan;
-      if (!span) return;
-      const pNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "polarizer");
-      const aNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "analyzer");
-      if (!pNode || !aNode) return;
+      const spans = (this.level && this.level.bridgeSpans)
+        ? this.level.bridgeSpans
+        : (this.level && this.level.bridgeSpan ? [this.level.bridgeSpan] : []);
+      if (spans.length === 0) return;
 
-      const left = this.cellCenter(span.x1, span.y);
-      const right = this.cellCenter(span.x2, span.y);
-      const cell = this.board.cell;
-      const bridgeH = cell * 0.56;
-      const g = this.stressGlow;
-      const midX = (left.x + right.x) * 0.5;
-      const midY = left.y;
+      for (let sIdx = 0; sIdx < spans.length; sIdx++) {
+        const span = spans[sIdx];
+        const left = this.cellCenter(span.x1, span.y);
+        const right = this.cellCenter(span.x2, span.y);
+        const cell = this.board.cell;
+        const bridgeH = cell * 0.56;
+        const g = this.stressGlow;
+        const midX = (left.x + right.x) * 0.5;
+        const midY = left.y;
 
-      ctx.save();
-      // Transparent crystal bridge frame
-      const xStart = left.x + cell * 0.16;
-      const xEnd = right.x - cell * 0.16;
-      const w = Math.max(10, xEnd - xStart);
-
-      const deckGrad = ctx.createLinearGradient(xStart, midY - bridgeH * 0.5, xEnd, midY + bridgeH * 0.5);
-      deckGrad.addColorStop(0, `rgba(247, 216, 148, ${0.09 + g * 0.24})`);
-      deckGrad.addColorStop(0.5, `rgba(94, 242, 228, ${0.08 + g * 0.28})`);
-      deckGrad.addColorStop(1, `rgba(255, 190, 66, ${0.09 + g * 0.24})`);
-
-      ctx.fillStyle = deckGrad;
-      ctx.strokeStyle = g > 0.2
-        ? `rgba(255, 226, 138, ${0.42 + g * 0.52})`
-        : "rgba(218, 232, 230, 0.32)";
-      ctx.lineWidth = g > 0.2 ? 2.4 : 1.6;
-      ctx.beginPath();
-      ctx.roundRect(xStart, midY - bridgeH * 0.5, w, bridgeH, 8);
-      ctx.fill();
-      ctx.stroke();
-
-      // Glowing photoelastic stress lines appear ONLY when filters reach the correct alignment!
-      if (g > 0.01) {
         ctx.save();
+        // Transparent crystal bridge frame
+        const xStart = left.x + cell * 0.16;
+        const xEnd = right.x - cell * 0.16;
+        const w = Math.max(10, xEnd - xStart);
+
+        const deckGrad = ctx.createLinearGradient(xStart, midY - bridgeH * 0.5, xEnd, midY + bridgeH * 0.5);
+        deckGrad.addColorStop(0, `rgba(247, 216, 148, ${0.09 + g * 0.24})`);
+        deckGrad.addColorStop(0.5, `rgba(94, 242, 228, ${0.08 + g * 0.28})`);
+        deckGrad.addColorStop(1, `rgba(255, 190, 66, ${0.09 + g * 0.24})`);
+
+        ctx.fillStyle = deckGrad;
+        ctx.strokeStyle = g > 0.2
+          ? `rgba(255, 226, 138, ${0.42 + g * 0.52})`
+          : "rgba(218, 232, 230, 0.32)";
+        ctx.lineWidth = g > 0.2 ? 2.4 : 1.6;
         ctx.beginPath();
-        ctx.roundRect(xStart + 2, midY - bridgeH * 0.5 + 2, w - 4, bridgeH - 4, 6);
-        ctx.clip();
-        ctx.globalCompositeOperation = "lighter";
+        ctx.roundRect(xStart, midY - bridgeH * 0.5, w, bridgeH, 8);
+        ctx.fill();
+        ctx.stroke();
 
-        const pulse = 0.85 + 0.15 * Math.sin(this.time * 4.2);
+        // Glowing photoelastic stress lines appear ONLY when filters reach the correct alignment!
+        if (g > 0.01) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(xStart + 2, midY - bridgeH * 0.5 + 2, w - 4, bridgeH - 4, 6);
+          ctx.clip();
+          ctx.globalCompositeOperation = "lighter";
 
-        // 1) Radiant photoelastic arch-shaped stress contours fanning from both ends toward center
-        const archPalette = [
-          { glow: "#ffbe26", core: "#fff7dc", yAmp: 0.44 },
-          { glow: "#2ee6d6", core: "#e0fffb", yAmp: 0.31 },
-          { glow: "#ff5c93", core: "#ffd9e7", yAmp: 0.19 },
-        ];
+          const pulse = 0.85 + 0.15 * Math.sin(this.time * 4.2 + sIdx);
 
-        archPalette.forEach((band, idx) => {
-          [-1, 1].forEach((side) => {
-            const sway = Math.sin(this.time * 2.8 + idx * 1.1) * bridgeH * 0.035;
-            const cy = midY + side * (bridgeH * band.yAmp + sway);
+          const archPalette = [
+            { glow: "#ffbe26", core: "#fff7dc", yAmp: 0.44 },
+            { glow: "#2ee6d6", core: "#e0fffb", yAmp: 0.31 },
+            { glow: "#ff5c93", core: "#ffd9e7", yAmp: 0.19 },
+          ];
 
-            // Outer bloom ribbon
-            ctx.strokeStyle = band.glow;
-            ctx.globalAlpha = g * 0.58 * pulse;
-            ctx.lineWidth = 6.5 - idx * 1.2;
+          archPalette.forEach((band, idx) => {
+            [-1, 1].forEach((side) => {
+              const sway = Math.sin(this.time * 2.8 + idx * 1.1 + sIdx) * bridgeH * 0.035;
+              const cy = midY + side * (bridgeH * band.yAmp + sway);
+
+              ctx.strokeStyle = band.glow;
+              ctx.globalAlpha = g * 0.58 * pulse;
+              ctx.lineWidth = 6.5 - idx * 1.2;
+              ctx.beginPath();
+              ctx.moveTo(xStart - 2, midY + side * bridgeH * 0.46);
+              ctx.bezierCurveTo(
+                xStart + w * 0.26, cy,
+                xEnd - w * 0.26, cy,
+                xEnd + 2, midY + side * bridgeH * 0.46
+              );
+              ctx.stroke();
+
+              ctx.strokeStyle = band.core;
+              ctx.globalAlpha = g * 0.9 * pulse;
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+            });
+          });
+
+          for (let i = 0; i < 3; i++) {
+            const phase = (this.time * 0.42 + i / 3 + sIdx * 0.15) % 1;
+            const rx = w * (0.1 + phase * 0.38);
+            const ry = bridgeH * (0.12 + phase * 0.32);
+            const alpha = g * 0.55 * Math.sin(phase * Math.PI);
+            ctx.strokeStyle = i === 0 ? "#ffbe26" : i === 1 ? "#2ee6d6" : "#ff5c93";
+            ctx.globalAlpha = alpha;
+            ctx.lineWidth = 2.6;
             ctx.beginPath();
-            ctx.moveTo(xStart - 2, midY + side * bridgeH * 0.46);
-            ctx.bezierCurveTo(
-              xStart + w * 0.26, cy,
-              xEnd - w * 0.26, cy,
-              xEnd + 2, midY + side * bridgeH * 0.46
-            );
+            ctx.ellipse(midX, midY, rx, ry, 0, 0, Math.PI * 2);
             ctx.stroke();
+          }
 
-            // Crisp luminous stress core filament
-            ctx.strokeStyle = band.core;
-            ctx.globalAlpha = g * 0.9 * pulse;
-            ctx.lineWidth = 1.6;
+          [-bridgeH * 0.42, bridgeH * 0.42].forEach((off) => {
+            ctx.strokeStyle = "#ffe596";
+            ctx.globalAlpha = g * 0.65 * pulse;
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.moveTo(xStart + 4, midY + off);
+            ctx.lineTo(xEnd - 4, midY + off);
             ctx.stroke();
           });
-        });
 
-        // 2) Traveling isochromatic elliptical stress fringe contours at bridge center
-        for (let i = 0; i < 3; i++) {
-          const phase = (this.time * 0.42 + i / 3) % 1;
-          const rx = w * (0.1 + phase * 0.38);
-          const ry = bridgeH * (0.12 + phase * 0.32);
-          const alpha = g * 0.55 * Math.sin(phase * Math.PI);
-          ctx.strokeStyle = i === 0 ? "#ffbe26" : i === 1 ? "#2ee6d6" : "#ff5c93";
-          ctx.globalAlpha = alpha;
-          ctx.lineWidth = 2.6;
-          ctx.beginPath();
-          ctx.ellipse(midX, midY, rx, ry, 0, 0, Math.PI * 2);
-          ctx.stroke();
+          for (let i = 1; i <= 3; i++) {
+            const nx = xStart + (w * i) / 4;
+            const nr = 3.2 + 1.2 * Math.sin(this.time * 5 + i * 1.4 + sIdx);
+            ctx.fillStyle = "#fff8e0";
+            ctx.globalAlpha = g * 0.85;
+            ctx.beginPath();
+            ctx.moveTo(nx, midY - nr);
+            ctx.lineTo(nx + nr, midY);
+            ctx.lineTo(nx, midY + nr);
+            ctx.lineTo(nx - nr, midY);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          ctx.restore();
         }
-
-        // 3) Glowing longitudinal tension/compression edge rails
-        [-bridgeH * 0.42, bridgeH * 0.42].forEach((off) => {
-          ctx.strokeStyle = "#ffe596";
-          ctx.globalAlpha = g * 0.65 * pulse;
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.moveTo(xStart + 4, midY + off);
-          ctx.lineTo(xEnd - 4, midY + off);
-          ctx.stroke();
-        });
-
-        // 4) Shimmering diamond stress nodes along the neutral axis
-        for (let i = 1; i <= 3; i++) {
-          const nx = xStart + (w * i) / 4;
-          const nr = 3.2 + 1.2 * Math.sin(this.time * 5 + i * 1.4);
-          ctx.fillStyle = "#fff8e0";
-          ctx.globalAlpha = g * 0.85;
-          ctx.beginPath();
-          ctx.moveTo(nx, midY - nr);
-          ctx.lineTo(nx + nr, midY);
-          ctx.lineTo(nx, midY + nr);
-          ctx.lineTo(nx - nr, midY);
-          ctx.closePath();
-          ctx.fill();
-        }
-
         ctx.restore();
       }
-      ctx.restore();
     }
 
     // Crisp engraved callouts under the two-node polariscope chain

@@ -28,23 +28,38 @@
       ],
     },
 
-    // Chamber 2: The real-world Three-Polarizer Paradox across the transparent bridge!
+    // Chamber 2: Multiple Polariscope Nodes & Twin Transparent Bridges
     {
-      name: "II. Crossed Fields",
-      subtitle: "A 90° Analyzer blocks 0° light—unless Polarizer (P) at 45° bridges them.",
-      cols: 6,
-      rows: 3,
-      par: 1,
-      maxMoves: 5,
+      name: "II. Twin Bridges",
+      subtitle: "Align both Polarizer/Analyzer pairs across the twin transparent bridges.",
+      cols: 7,
+      rows: 5,
+      par: 5,
+      maxMoves: 10,
       showSystemLabels: true,
-      bridgeSpan: { y: 1, x1: 2, x2: 4 },
+      bridgeSpans: [
+        { y: 1, x1: 2, x2: 4 },
+        { y: 3, x1: 2, x2: 4 },
+      ],
       tiles: [
-        { type: "emitter", x: 0, y: 1, dir: 0, color: "amber", pol: 0, role: "source" },
-        { type: "pillar", x: 1, y: 0 },
-        { type: "pillar", x: 4, y: 2 },
-        { type: "polarizer", x: 2, y: 1, angle: 90, solution: 45, role: "polarizer" },
-        { type: "polarizer", x: 4, y: 1, angle: 90, fixed: true, role: "analyzer" },
-        { type: "receiver", x: 5, y: 1, color: "amber", pol: 90, glyph: 1 },
+        { type: "emitter", x: 0, y: 1, dir: 0, color: "amber", pol: "unpol", role: "source" },
+        { type: "splitter", x: 1, y: 1, state: 1, fixed: true },
+        { type: "mirror", x: 1, y: 3, state: 1, fixed: true },
+
+        // Upper bridge: P1 (2,1) -> Bridge 1 -> A1 (4,1) -> Receiver (6,1) @ 45°
+        { type: "polarizer", x: 2, y: 1, angle: 0, solution: 45, role: "polarizer" },
+        { type: "polarizer", x: 4, y: 1, angle: 90, solution: 45, role: "analyzer" },
+        { type: "receiver", x: 6, y: 1, color: "amber", pol: 45, glyph: 1 },
+
+        // Lower bridge: P2 (2,3) -> Bridge 2 -> A2 (4,3) -> Receiver (6,3) @ 90°
+        { type: "polarizer", x: 2, y: 3, angle: 45, solution: 90, role: "polarizer" },
+        { type: "polarizer", x: 4, y: 3, angle: 0, solution: 90, role: "analyzer" },
+        { type: "receiver", x: 6, y: 3, color: "amber", pol: 90, glyph: 2 },
+
+        // Sandstone monolith pillars framing the twin bridges
+        { type: "pillar", x: 3, y: 0 },
+        { type: "pillar", x: 5, y: 2 },
+        { type: "pillar", x: 3, y: 4 },
       ],
     },
 
