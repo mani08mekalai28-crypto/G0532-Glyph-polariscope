@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Glyph Polariscope</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Instrument Bar -->
+    <header class="hud-bar" aria-label="Game controls">
+      <div class="brand">
+        <span class="brand-glyph" aria-hidden="true">◈</span>
+        <span class="brand-title">GLYPH POLARISCOPE</span>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-pill" id="level-badge" title="Current chamber">
+          <span class="stat-label">CHAMBER</span>
+          <span class="stat-value" id="hud-level">1 / 8</span>
+        </div>
+        <div class="stat-pill" id="moves-badge" title="Rotations used vs par">
+          <span class="stat-label">MOVES</span>
+          <span class="stat-value" id="hud-moves">0 / 2</span>
+        </div>
+        <div class="stat-pill" id="glyph-badge" title="Glyphs illuminated">
+          <span class="stat-label">GLYPHS</span>
+          <span class="stat-value" id="hud-glyphs">0 / 1</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button class="icon-btn" id="btn-levels" title="Select Chamber" aria-label="Select Chamber">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="4" y="4" width="6" height="6" rx="1"/>
+            <rect x="14" y="4" width="6" height="6" rx="1"/>
+            <rect x="4" y="14" width="6" height="6" rx="1"/>
+            <rect x="14" y="14" width="6" height="6" rx="1"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-hint" title="Hint (H)" aria-label="Show hint">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.2 1.4 1.3 2.4h5c.1-1 .6-1.8 1.3-2.4A6 6 0 0 0 12 3z"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-undo" title="Undo (Z)" aria-label="Undo last rotation">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 14L4 9l5-5"/>
+            <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-reset" title="Reset Chamber (R)" aria-label="Reset chamber">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+            <path d="M3 3v5h5"/>
+          </svg>
+        </button>
+        <button class="icon-btn" id="btn-audio" title="Toggle Audio (M)" aria-label="Toggle audio">
+          <svg id="audio-icon-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+          </svg>
+          <svg id="audio-icon-off" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+            <line x1="23" y1="9" x2="17" y2="15"/>
+            <line x1="17" y1="9" x2="23" y2="15"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Optical Stage -->
+    <main class="stage-wrap">
+      <canvas id="polariscope-canvas"></canvas>
+
+      <!-- Floating Chamber Title & Hint Toast -->
+      <div class="chamber-caption" id="chamber-caption">
+        <span class="chamber-name" id="chamber-name">I. First Light</span>
+        <span class="chamber-sub" id="chamber-sub">Align the mirror and polarizer to awaken the glyph.</span>
+      </div>
+
+      <!-- Bottom Live Optical Inspector -->
+      <div class="inspector-bar" id="inspector-bar">
+        <span class="inspector-dot" id="inspector-dot"></span>
+        <span id="inspector-text">Click rotatable optical mounts to turn · Right-click reverses</span>
+      </div>
+
+      <!-- Title Overlay (Transparent over live animated polariscope) -->
+      <section class="overlay" id="title-overlay">
+        <div class="overlay-card title-card">
+          <div class="crest" aria-hidden="true">
+            <span class="crest-ring"></span>
+            <span class="crest-symbol">◈</span>
+          </div>
+          <h1 class="title-heading">Glyph Polariscope</h1>
+          <p class="title-copy">
+            Bend, split, and polarize luminous rays through brass optics to awaken ancient etched glyphs.
+          </p>
+          <button class="primary-btn" id="btn-play">Enter Polariscope</button>
+          <div class="mini-legend">
+            <span><i class="leg-dot leg-mirror"></i> Mirror</span>
+            <span><i class="leg-dot leg-pol"></i> Polarizer</span>
+            <span><i class="leg-dot leg-wave"></i> Waveplate</span>
+            <span><i class="leg-dot leg-split"></i> Splitter</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- Level Select Drawer Overlay -->
+      <section class="overlay hidden" id="levels-overlay">
+        <div class="overlay-card levels-card">
+          <div class="card-head">
+            <h2>Select Chamber</h2>
+            <button class="close-btn" id="btn-close-levels" aria-label="Close level selector">✕</button>
+          </div>
+          <div class="levels-grid" id="levels-grid"></div>
+        </div>
+      </section>
+
+      <!-- Level Complete Overlay -->
+      <section class="overlay hidden" id="win-overlay">
+        <div class="overlay-card win-card">
+          <p class="win-eyebrow" id="win-eyebrow">CHAMBER HARMONIZED</p>
+          <h2 class="win-title" id="win-title">I. First Light</h2>
+          <div class="stars-row" id="win-stars" aria-label="Star rating">
+            <span class="star">★</span>
+            <span class="star">★</span>
+            <span class="star">★</span>
+          </div>
+          <div class="win-metrics">
+            <div class="metric">
+              <span class="metric-label">MOVES</span>
+              <span class="metric-val" id="win-moves">2</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">PAR</span>
+              <span class="metric-val" id="win-par">2</span>
+            </div>
+          </div>
+          <div class="win-actions">
+            <button class="secondary-btn" id="btn-replay">Replay</button>
+            <button class="primary-btn" id="btn-next">Next Chamber</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Grand Completion Overlay -->
+      <section class="overlay hidden" id="complete-overlay">
+        <div class="overlay-card win-card">
+          <p class="win-eyebrow">ALL GLYPHS ILLUMINATED</p>
+          <h2 class="win-title">Master of Optics</h2>
+          <p class="title-copy">
+            Every chamber in the polariscope resonates in full chromatic alignment.
+          </p>
+          <div class="win-metrics">
+            <div class="metric">
+              <span class="metric-label">STARS</span>
+              <span class="metric-val" id="total-stars">24 / 24</span>
+            </div>
+          </div>
+          <div class="win-actions">
+            <button class="secondary-btn" id="btn-complete-levels">Chambers</button>
+            <button class="primary-btn" id="btn-restart-all">Play Again</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Standard ordered script tags so the game runs directly via file:// -->
+  <script src="audio.js"></script>
+  <script src="levels.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
