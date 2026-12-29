@@ -135,6 +135,10 @@
       this.collisionCooldown = new Map();
       this.collisionFlash = new Map();
       this.collisionCount = 0;
+      this.tidePhase = "flood"; // "flood" (+1 -> Right) | "ebb" (-1 -> Left)
+      this.tideInterval = 8;    // seconds per ebb/flood interval
+      this.tideTimer = 0;
+      this.tideDir = 1;
       this.winDelayTimer = null;
 
       this.initDust();
@@ -237,6 +241,8 @@
       this.elMoves = document.getElementById("hud-moves");
       this.elMovesBadge = document.getElementById("moves-badge");
       this.elGlyphs = document.getElementById("hud-glyphs");
+      this.elTideBadge = document.getElementById("tide-badge");
+      this.elTide = document.getElementById("hud-tide");
       this.elChamberName = document.getElementById("chamber-name");
       this.elChamberSub = document.getElementById("chamber-sub");
       this.elInspectorText = document.getElementById("inspector-text");
@@ -1366,15 +1372,33 @@
       this.stressGlow += (targetStress - this.stressGlow) * stressEase;
       if (Math.abs(targetStress - this.stressGlow) < 0.005) this.stressGlow = targetStress;
 
+      // Ebb & Flood interval timer: reverse tide/wind current direction every tideInterval seconds
+      this.tideTimer += dt;
+      if (this.tideTimer >= this.tideInterval) {
+        this.tideTimer -= this.tideInterval;
+        this.tidePhase = this.tidePhase === "flood" ? "ebb" : "flood";
+        this.audio.playClick(this.tidePhase === "flood" ? 1.15 : 0.85);
+      }
+      const targetTideDir = this.tidePhase === "flood" ? 1 : -1;
+      this.tideDir += (targetTideDir - this.tideDir) * (1 - Math.exp(-3.2 * dt));
+      if (this.elTide && this.elTideBadge) {
+        const secsLeft = Math.max(1, Math.ceil(this.tideInterval - this.tideTimer));
+        const arrow = this.tidePhase === "flood" ? "→" : "←";
+        this.elTide.textContent = `${this.tidePhase.toUpperCase()} ${arrow} ${secsLeft}s`;
+        this.elTideBadge.classList.toggle("flood", this.tidePhase === "flood");
+        this.elTideBadge.classList.toggle("ebb", this.tidePhase === "ebb");
+      }
+
       // Update environmental hazard sprites & run sprite collision detection against interactive objects
       this.updateHazards(dt);
 
-      // Dust motes blowing softly across desert court
+      // Dust motes blowing softly across desert court driven by the live Ebb/Flood current
       for (let i = 0; i < this.dust.length; i++) {
         const d = this.dust[i];
-        d.x += d.vx * dt;
+        d.x += d.vx * this.tideDir * dt;
         d.y += d.vy * dt + Math.sin(this.time * 0.9 + d.phase) * 0.003 * dt;
         if (d.x > 1.03) { d.x = -0.03; d.y = Math.random(); }
+        if (d.x < -0.03) { d.x = 1.03; d.y = Math.random(); }
         if (d.y < -0.03) d.y = 1.03;
         if (d.y > 1.03) d.y = -0.03;
       }
@@ -1481,7 +1505,7 @@
         h.spin += dt * (h.kind === "whirlwind" ? 6.5 : 3.2);
         if (h.flash > 0) h.flash = Math.max(0, h.flash - dt * 2.8);
 
-        h.x += h.vx * dt;
+        h.x += (h.vx + this.tideDir * 18) * dt;
         h.y += h.vy * dt;
 
         // Keep hazard sprite bouncing gently inside the circular sandstone court boundary

@@ -1033,6 +1033,16 @@ body {
   animation: movesPulse 1s ease-in-out infinite;
 }
 
+.stat-pill.tide-pill.flood {
+  border-color: rgba(94, 242, 228, 0.55);
+  color: #b7fff7;
+}
+
+.stat-pill.tide-pill.ebb {
+  border-color: rgba(247, 198, 112, 0.58);
+  color: #ffe3b0;
+}
+
 @keyframes movesPulse {
   0%, 100% { transform: scale(1); }
   50% { transform: scale(1.04); }
