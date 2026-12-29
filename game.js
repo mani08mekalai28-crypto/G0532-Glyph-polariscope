@@ -126,6 +126,7 @@
       this.hintKey = null;
       this.hintTimer = 0;
       this.time = 0;
+      this.stressGlow = 0;
       this.lastFrame = 0;
       this.particles = [];
       this.shockwaves = [];
@@ -488,6 +489,7 @@
       this.hintTimer = 0;
       this.prevLitSet.clear();
       this.prevCrossedCount = 0;
+      this.stressGlow = 0;
       this.particles = [];
       this.shockwaves = [];
 
@@ -1222,6 +1224,12 @@
         if (this.hintTimer <= 0) this.hintKey = null;
       }
 
+      // Smoothly reveal glowing stress lines on transparent bridges only when filters reach correct alignment
+      const targetStress = this.isFiltersAligned() ? 1 : 0;
+      const stressEase = 1 - Math.exp(-(targetStress > this.stressGlow ? 5.2 : 8.5) * dt);
+      this.stressGlow += (targetStress - this.stressGlow) * stressEase;
+      if (Math.abs(targetStress - this.stressGlow) < 0.005) this.stressGlow = targetStress;
+
       // Dust motes blowing softly across desert court
       for (let i = 0; i < this.dust.length; i++) {
         const d = this.dust[i];
@@ -1252,6 +1260,27 @@
       }
     }
 
+    isFiltersAligned() {
+      const receivers = this.tiles.filter((t) => t.type === "receiver");
+      if (receivers.length > 0) {
+        let allLit = true;
+        for (let i = 0; i < receivers.length; i++) {
+          const st = this.receiverStatus.get(`${receivers[i].x},${receivers[i].y}`);
+          if (!st || !st.lit) { allLit = false; break; }
+        }
+        if (allLit) return true;
+      }
+      // Fallback: check if explicit P & A filters both match their solution angles
+      const pNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "polarizer");
+      const aNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "analyzer");
+      if (pNode && aNode) {
+        const pOk = pNode.solution === undefined || pNode.angle === pNode.solution;
+        const aOk = aNode.solution === undefined || aNode.angle === aNode.solution;
+        if (pOk && aOk) return true;
+      }
+      return false;
+    }
+
     render() {
       const ctx = this.ctx;
       const { viewW, viewH } = this;
@@ -1260,6 +1289,7 @@
       this.drawBackdrop(ctx, viewW, viewH);
       this.drawPolariscopeRing(ctx);
       this.drawGridSockets(ctx);
+      this.drawBridgeStressLines(ctx);
       this.drawTwoNodeBridgeChamber(ctx);
       this.drawBeams(ctx);
       this.drawBlockedEffects(ctx);
@@ -2181,6 +2211,70 @@
       if (tile.fixed) this.drawFixedClamps(ctx, x, y, r);
     }
 
+    // Glowing photoelastic stress lines along every active transparent bridge segment (visible only when aligned!)
+    drawBridgeStressLines(ctx) {
+      const g = this.stressGlow;
+      if (g <= 0.01) return;
+
+      const cell = this.board.cell;
+      const halfDeck = cell * 0.19;
+      const colors = ["#ffbe26", "#2ee6d6", "#ff5c93"];
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+
+      for (let i = 0; i < this.segments.length; i++) {
+        const seg = this.segments[i];
+        if (seg.edge) continue;
+        const p1 = this.cellCenter(seg.x1, seg.y1);
+        const p2 = this.cellCenter(seg.x2, seg.y2);
+        const dx = p2.x - p1.x;
+        const dy = p2.y - p1.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 4) continue;
+        const nx = -dy / len;
+        const ny = dx / len;
+        const mx = (p1.x + p2.x) * 0.5;
+        const my = (p1.y + p2.y) * 0.5;
+
+        // Upper & lower curved tension/compression stress contours inside the transparent bridge deck
+        [-1, 1].forEach((side, sIdx) => {
+          const bow = halfDeck * (0.48 + 0.14 * Math.sin(this.time * 3.8 + i * 0.7 + sIdx));
+          const col = colors[(i + sIdx) % colors.length];
+
+          // Soft outer stress glow
+          ctx.strokeStyle = col;
+          ctx.globalAlpha = g * 0.34;
+          ctx.lineWidth = 4.6;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(p1.x + nx * side * halfDeck * 0.25, p1.y + ny * side * halfDeck * 0.25);
+          ctx.quadraticCurveTo(mx + nx * side * bow, my + ny * side * bow, p2.x + nx * side * halfDeck * 0.25, p2.y + ny * side * halfDeck * 0.25);
+          ctx.stroke();
+
+          // Crisp glowing inner stress filament
+          ctx.strokeStyle = "#fff6dc";
+          ctx.globalAlpha = g * 0.58;
+          ctx.lineWidth = 1.25;
+          ctx.stroke();
+        });
+
+        // Subtle longitudinal rail shimmer
+        const railCol = COLORS[seg.color] ? COLORS[seg.color].glow : "#f7d894";
+        ctx.strokeStyle = railCol;
+        ctx.globalAlpha = g * 0.36;
+        ctx.lineWidth = 1.6;
+        [-halfDeck, halfDeck].forEach((off) => {
+          ctx.beginPath();
+          ctx.moveTo(p1.x + nx * off, p1.y + ny * off);
+          ctx.lineTo(p2.x + nx * off, p2.y + ny * off);
+          ctx.stroke();
+        });
+      }
+
+      ctx.restore();
+    }
+
     // Highlighted photoelastic birefringent transparent bridge between Polarizer (P) and Analyzer (A)
     drawTwoNodeBridgeChamber(ctx) {
       const span = this.level && this.level.bridgeSpan;
@@ -2193,47 +2287,116 @@
       const right = this.cellCenter(span.x2, span.y);
       const cell = this.board.cell;
       const bridgeH = cell * 0.56;
-      const delta = angleDiff180(pNode.angle, aNode.angle);
-      const trans = Math.pow(Math.cos((delta * Math.PI) / 180), 2); // Malus's law 0..1
+      const g = this.stressGlow;
+      const midX = (left.x + right.x) * 0.5;
+      const midY = left.y;
 
       ctx.save();
-      // Outer soft crystalline bridge glow
+      // Transparent crystal bridge frame
       const xStart = left.x + cell * 0.16;
       const xEnd = right.x - cell * 0.16;
       const w = Math.max(10, xEnd - xStart);
 
-      const deckGrad = ctx.createLinearGradient(xStart, left.y - bridgeH * 0.5, xEnd, left.y + bridgeH * 0.5);
-      deckGrad.addColorStop(0, `rgba(247, 216, 148, ${0.14 + trans * 0.14})`);
-      deckGrad.addColorStop(0.5, `rgba(94, 242, 228, ${0.12 + trans * 0.18})`);
-      deckGrad.addColorStop(1, `rgba(255, 190, 66, ${0.14 + trans * 0.14})`);
+      const deckGrad = ctx.createLinearGradient(xStart, midY - bridgeH * 0.5, xEnd, midY + bridgeH * 0.5);
+      deckGrad.addColorStop(0, `rgba(247, 216, 148, ${0.09 + g * 0.24})`);
+      deckGrad.addColorStop(0.5, `rgba(94, 242, 228, ${0.08 + g * 0.28})`);
+      deckGrad.addColorStop(1, `rgba(255, 190, 66, ${0.09 + g * 0.24})`);
 
       ctx.fillStyle = deckGrad;
-      ctx.strokeStyle = trans > 0.8 ? "rgba(255, 224, 130, 0.72)" : trans > 0.2 ? "rgba(94, 242, 228, 0.55)" : "rgba(255, 120, 108, 0.45)";
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = g > 0.2
+        ? `rgba(255, 226, 138, ${0.42 + g * 0.52})`
+        : "rgba(218, 232, 230, 0.32)";
+      ctx.lineWidth = g > 0.2 ? 2.4 : 1.6;
       ctx.beginPath();
-      ctx.roundRect(xStart, left.y - bridgeH * 0.5, w, bridgeH, 8);
+      ctx.roundRect(xStart, midY - bridgeH * 0.5, w, bridgeH, 8);
       ctx.fill();
       ctx.stroke();
 
-      // Animated birefringent photoelastic stress interference fringes inside the transparent bridge
-      ctx.save();
-      ctx.beginPath();
-      ctx.roundRect(xStart + 2, left.y - bridgeH * 0.5 + 2, w - 4, bridgeH - 4, 6);
-      ctx.clip();
-
-      const fringeColors = ["rgba(255, 190, 38,", "rgba(46, 230, 214,", "rgba(255, 92, 147,"];
-      for (let i = 0; i < 6; i++) {
-        const phase = (this.time * 0.35 + i / 6) % 1;
-        const fx = xStart + phase * w;
-        const alpha = (0.08 + trans * 0.14) * Math.sin(phase * Math.PI);
-        ctx.strokeStyle = `${fringeColors[i % 3]}${alpha.toFixed(3)})`;
-        ctx.lineWidth = 6;
+      // Glowing photoelastic stress lines appear ONLY when filters reach the correct alignment!
+      if (g > 0.01) {
+        ctx.save();
         ctx.beginPath();
-        ctx.moveTo(fx - 10, left.y - bridgeH * 0.6);
-        ctx.quadraticCurveTo(fx + 8, left.y, fx - 10, left.y + bridgeH * 0.6);
-        ctx.stroke();
+        ctx.roundRect(xStart + 2, midY - bridgeH * 0.5 + 2, w - 4, bridgeH - 4, 6);
+        ctx.clip();
+        ctx.globalCompositeOperation = "lighter";
+
+        const pulse = 0.85 + 0.15 * Math.sin(this.time * 4.2);
+
+        // 1) Radiant photoelastic arch-shaped stress contours fanning from both ends toward center
+        const archPalette = [
+          { glow: "#ffbe26", core: "#fff7dc", yAmp: 0.44 },
+          { glow: "#2ee6d6", core: "#e0fffb", yAmp: 0.31 },
+          { glow: "#ff5c93", core: "#ffd9e7", yAmp: 0.19 },
+        ];
+
+        archPalette.forEach((band, idx) => {
+          [-1, 1].forEach((side) => {
+            const sway = Math.sin(this.time * 2.8 + idx * 1.1) * bridgeH * 0.035;
+            const cy = midY + side * (bridgeH * band.yAmp + sway);
+
+            // Outer bloom ribbon
+            ctx.strokeStyle = band.glow;
+            ctx.globalAlpha = g * 0.58 * pulse;
+            ctx.lineWidth = 6.5 - idx * 1.2;
+            ctx.beginPath();
+            ctx.moveTo(xStart - 2, midY + side * bridgeH * 0.46);
+            ctx.bezierCurveTo(
+              xStart + w * 0.26, cy,
+              xEnd - w * 0.26, cy,
+              xEnd + 2, midY + side * bridgeH * 0.46
+            );
+            ctx.stroke();
+
+            // Crisp luminous stress core filament
+            ctx.strokeStyle = band.core;
+            ctx.globalAlpha = g * 0.9 * pulse;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+          });
+        });
+
+        // 2) Traveling isochromatic elliptical stress fringe contours at bridge center
+        for (let i = 0; i < 3; i++) {
+          const phase = (this.time * 0.42 + i / 3) % 1;
+          const rx = w * (0.1 + phase * 0.38);
+          const ry = bridgeH * (0.12 + phase * 0.32);
+          const alpha = g * 0.55 * Math.sin(phase * Math.PI);
+          ctx.strokeStyle = i === 0 ? "#ffbe26" : i === 1 ? "#2ee6d6" : "#ff5c93";
+          ctx.globalAlpha = alpha;
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.ellipse(midX, midY, rx, ry, 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        // 3) Glowing longitudinal tension/compression edge rails
+        [-bridgeH * 0.42, bridgeH * 0.42].forEach((off) => {
+          ctx.strokeStyle = "#ffe596";
+          ctx.globalAlpha = g * 0.65 * pulse;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.moveTo(xStart + 4, midY + off);
+          ctx.lineTo(xEnd - 4, midY + off);
+          ctx.stroke();
+        });
+
+        // 4) Shimmering diamond stress nodes along the neutral axis
+        for (let i = 1; i <= 3; i++) {
+          const nx = xStart + (w * i) / 4;
+          const nr = 3.2 + 1.2 * Math.sin(this.time * 5 + i * 1.4);
+          ctx.fillStyle = "#fff8e0";
+          ctx.globalAlpha = g * 0.85;
+          ctx.beginPath();
+          ctx.moveTo(nx, midY - nr);
+          ctx.lineTo(nx + nr, midY);
+          ctx.lineTo(nx, midY + nr);
+          ctx.lineTo(nx - nr, midY);
+          ctx.closePath();
+          ctx.fill();
+        }
+
+        ctx.restore();
       }
-      ctx.restore();
       ctx.restore();
     }
 
