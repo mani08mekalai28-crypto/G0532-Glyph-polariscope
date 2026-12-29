@@ -131,6 +131,10 @@
       this.particles = [];
       this.shockwaves = [];
       this.dust = [];
+      this.hazards = [];
+      this.collisionCooldown = new Map();
+      this.collisionFlash = new Map();
+      this.collisionCount = 0;
       this.winDelayTimer = null;
 
       this.initDust();
@@ -508,9 +512,13 @@
       this.stressGlow = 0;
       this.particles = [];
       this.shockwaves = [];
+      this.collisionCooldown = new Map();
+      this.collisionFlash = new Map();
+      this.collisionCount = 0;
 
       this.computeLayout();
       this.buildDesertRuins(idx);
+      this.initHazards(idx);
       this.selectDefaultFilter();
       this.traceOptics(false);
       if (enterState) {
@@ -1320,6 +1328,9 @@
       this.stressGlow += (targetStress - this.stressGlow) * stressEase;
       if (Math.abs(targetStress - this.stressGlow) < 0.005) this.stressGlow = targetStress;
 
+      // Update environmental hazard sprites & run sprite collision detection against interactive objects
+      this.updateHazards(dt);
+
       // Dust motes blowing softly across desert court
       for (let i = 0; i < this.dust.length; i++) {
         const d = this.dust[i];
@@ -1371,6 +1382,176 @@
       return false;
     }
 
+    // Spawn roaming desert environmental hazard sprites (Dust Devil / Solar Ember orbs) inside the court
+    initHazards(levelIdx) {
+      this.hazards = [];
+      const count = levelIdx === 0 ? 1 : levelIdx < 4 ? 2 : 3;
+      const rand = this.seededRand(levelIdx * 31 + 11);
+      for (let i = 0; i < count; i++) {
+        const angle = (i / count) * Math.PI * 2 + rand() * 0.8;
+        const speed = 38 + rand() * 24;
+        this.hazards.push({
+          id: i,
+          x: this.board.cx + Math.cos(angle) * this.board.ringR * 0.52,
+          y: this.board.cy + Math.sin(angle) * this.board.ringR * 0.52,
+          vx: Math.cos(angle + Math.PI * 0.5) * speed,
+          vy: Math.sin(angle + Math.PI * 0.5) * speed,
+          r: Math.max(9, this.board.cell * 0.16),
+          spin: rand() * Math.PI * 2,
+          kind: i % 2 === 0 ? "ember" : "whirlwind",
+          flash: 0,
+        });
+      }
+    }
+
+    // Circle-vs-circle sprite collision detection helper
+    checkSpriteCollision(a, b) {
+      const dx = a.x - b.x;
+      const dy = a.y - b.y;
+      const dist = Math.hypot(dx, dy);
+      const minDist = a.r + b.r;
+      return {
+        collided: dist < minDist,
+        dx,
+        dy,
+        dist: dist || 0.0001,
+        overlap: Math.max(0, minDist - dist),
+      };
+    }
+
+    // Move hazard sprites and detect collisions with interactive optical objects & sandstone pillars
+    updateHazards(dt) {
+      const { cx, cy, ringR, cell } = this.board;
+
+      // Decay active collision flashes & cooldowns
+      this.collisionCooldown.forEach((val, key) => {
+        if (val - dt <= 0) this.collisionCooldown.delete(key);
+        else this.collisionCooldown.set(key, val - dt);
+      });
+      this.collisionFlash.forEach((val, key) => {
+        if (val - dt * 2.4 <= 0) this.collisionFlash.delete(key);
+        else this.collisionFlash.set(key, val - dt * 2.4);
+      });
+
+      const spriteRadius = cell * 0.34;
+      const maxOrbit = Math.max(cell, ringR - cell * 0.22);
+
+      for (let i = 0; i < this.hazards.length; i++) {
+        const h = this.hazards[i];
+        h.r = Math.max(9, cell * 0.16);
+        h.spin += dt * (h.kind === "whirlwind" ? 6.5 : 3.2);
+        if (h.flash > 0) h.flash = Math.max(0, h.flash - dt * 2.8);
+
+        h.x += h.vx * dt;
+        h.y += h.vy * dt;
+
+        // Keep hazard sprite bouncing gently inside the circular sandstone court boundary
+        const bx = h.x - cx;
+        const by = h.y - cy;
+        const bDist = Math.hypot(bx, by);
+        if (bDist + h.r > maxOrbit && bDist > 0.001) {
+          const nx = bx / bDist;
+          const ny = by / bDist;
+          h.x = cx + nx * (maxOrbit - h.r);
+          h.y = cy + ny * (maxOrbit - h.r);
+          const dot = h.vx * nx + h.vy * ny;
+          if (dot > 0) {
+            h.vx -= 2 * dot * nx;
+            h.vy -= 2 * dot * ny;
+          }
+        }
+
+        // Check sprite collision against every interactive optical object & environmental pillar
+        for (let j = 0; j < this.tiles.length; j++) {
+          const tile = this.tiles[j];
+          const p = this.cellCenter(tile.x, tile.y);
+          const targetBox = { x: p.x, y: p.y, r: tile.type === "pillar" ? cell * 0.36 : spriteRadius };
+          const hit = this.checkSpriteCollision(h, targetBox);
+
+          if (hit.collided) {
+            // Separate overlapping sprites & reflect hazard velocity along collision normal
+            const nx = hit.dx / hit.dist;
+            const ny = hit.dy / hit.dist;
+            h.x += nx * (hit.overlap + 0.5);
+            h.y += ny * (hit.overlap + 0.5);
+            const vn = h.vx * nx + h.vy * ny;
+            if (vn < 0) {
+              h.vx -= 2 * vn * nx;
+              h.vy -= 2 * vn * ny;
+            }
+
+            const tKey = `${tile.x},${tile.y}`;
+            const coolKey = `${h.id}:${tKey}`;
+            if (!this.collisionCooldown.has(coolKey)) {
+              this.collisionCooldown.set(coolKey, 0.55);
+              this.collisionFlash.set(tKey, 1);
+              h.flash = 1;
+              this.collisionCount++;
+
+              const contactX = p.x + nx * targetBox.r;
+              const contactY = p.y + ny * targetBox.r;
+              const sparkCol = h.kind === "ember" ? "#ff8a5b" : "#f7d894";
+              this.spawnSparks(contactX, contactY, sparkCol, 8);
+              this.shockwaves.push({
+                x: contactX,
+                y: contactY,
+                r: 4,
+                maxR: cell * 0.52,
+                color: sparkCol,
+                life: 0.72,
+              });
+            }
+          }
+        }
+      }
+    }
+
+    drawHazards(ctx) {
+      if (!this.hazards || this.hazards.length === 0) return;
+      ctx.save();
+      for (let i = 0; i < this.hazards.length; i++) {
+        const h = this.hazards[i];
+        ctx.save();
+        ctx.translate(h.x, h.y);
+
+        // Outer heat/dust aura
+        const aura = ctx.createRadialGradient(0, 0, 1, 0, 0, h.r * 2.1);
+        if (h.kind === "ember") {
+          aura.addColorStop(0, "rgba(255, 196, 110, 0.9)");
+          aura.addColorStop(0.45, "rgba(255, 92, 64, 0.45)");
+          aura.addColorStop(1, "rgba(255, 92, 64, 0)");
+        } else {
+          aura.addColorStop(0, "rgba(252, 228, 176, 0.8)");
+          aura.addColorStop(0.5, "rgba(196, 134, 72, 0.4)");
+          aura.addColorStop(1, "rgba(196, 134, 72, 0)");
+        }
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(0, 0, h.r * 2.1, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Swirling sprite silhouette
+        ctx.rotate(h.spin);
+        ctx.strokeStyle = h.flash > 0.1 ? "#ffffff" : h.kind === "ember" ? "#ff9c6e" : "#f7d894";
+        ctx.lineWidth = h.flash > 0.1 ? 2.4 : 1.7;
+        for (let arm = 0; arm < 3; arm++) {
+          const a0 = (arm * Math.PI * 2) / 3;
+          ctx.beginPath();
+          ctx.arc(0, 0, h.r * 0.78, a0, a0 + Math.PI * 0.52);
+          ctx.stroke();
+        }
+
+        // Core
+        ctx.fillStyle = h.kind === "ember" ? "#ffe3b0" : "#fff4dc";
+        ctx.beginPath();
+        ctx.arc(0, 0, h.r * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
     render() {
       const ctx = this.ctx;
       const { viewW, viewH } = this;
@@ -1384,6 +1565,7 @@
       this.drawBeams(ctx);
       this.drawBlockedEffects(ctx);
       this.drawTiles(ctx);
+      this.drawHazards(ctx);
       this.drawTwoNodeLabels(ctx);
       this.drawShockwaves(ctx);
       this.drawParticles(ctx);
