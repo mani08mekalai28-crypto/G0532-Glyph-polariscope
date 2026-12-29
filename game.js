@@ -33,6 +33,21 @@
 
   const STORAGE_KEY = "glyph-polariscope-progress-v1";
 
+  // Explicit Game State Machine
+  const GAME_STATE = Object.freeze({
+    MAIN_MENU: "main_menu",
+    LEVEL_1: "level_1",
+    LEVEL_2: "level_2",
+    LEVEL_COMPLETED: "level_completed",
+    GAME_OVER: "game_over",
+  });
+
+  function levelStateForIndex(idx) {
+    if (idx === 0) return GAME_STATE.LEVEL_1;
+    if (idx === 1) return GAME_STATE.LEVEL_2;
+    return `level_${idx + 1}`;
+  }
+
   function angleDiff180(a, b) {
     const d = Math.abs(((a - b) % 180 + 180) % 180);
     return Math.min(d, 180 - d);
@@ -85,9 +100,12 @@
       this.tiles = [];
       this.tileMap = new Map();
       this.moves = 0;
+      this.maxMoves = 6;
       this.history = [];
       this.won = false;
+      this.gameOver = false;
       this.started = false;
+      this.gameState = GAME_STATE.MAIN_MENU;
 
       // Progress: { [idx]: stars (1..3) }
       this.progress = this.loadProgress();
@@ -115,7 +133,8 @@
 
       this.initDust();
       this.bindDOM();
-      this.loadLevel(0, false);
+      this.loadLevel(0, false, false);
+      this.setState(GAME_STATE.MAIN_MENU);
       this.resize();
       this.updateAudioIcon();
 
@@ -207,8 +226,10 @@
     }
 
     bindDOM() {
+      this.elAppShell = document.getElementById("app-shell");
       this.elLevel = document.getElementById("hud-level");
       this.elMoves = document.getElementById("hud-moves");
+      this.elMovesBadge = document.getElementById("moves-badge");
       this.elGlyphs = document.getElementById("hud-glyphs");
       this.elChamberName = document.getElementById("chamber-name");
       this.elChamberSub = document.getElementById("chamber-sub");
@@ -226,6 +247,7 @@
       this.elLevelsOverlay = document.getElementById("levels-overlay");
       this.elLevelsGrid = document.getElementById("levels-grid");
       this.elWinOverlay = document.getElementById("win-overlay");
+      this.elGameOverOverlay = document.getElementById("gameover-overlay");
       this.elCompleteOverlay = document.getElementById("complete-overlay");
 
       window.addEventListener("resize", () => this.resize());
@@ -239,12 +261,14 @@
       this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
       const startPlay = () => {
-        this.started = true;
-        this.elTitleOverlay.classList.add("hidden");
-        this.elInstructionsOverlay.classList.add("hidden");
-        this.elExitOverlay.classList.add("hidden");
         this.audio.ensureContext();
         this.audio.playClick(1.1);
+        this.loadLevel(0, false, true); // transitions to GAME_STATE.LEVEL_1
+      };
+
+      const returnToMainMenu = () => {
+        this.audio.playClick(0.9);
+        this.setState(GAME_STATE.MAIN_MENU);
       };
 
       document.getElementById("btn-play").addEventListener("click", startPlay);
@@ -283,14 +307,11 @@
       });
 
       document.getElementById("btn-levels").addEventListener("click", () => this.openLevelsModal());
-      document.getElementById("btn-home").addEventListener("click", () => {
-        this.elLevelsOverlay.classList.add("hidden");
-        this.elWinOverlay.classList.add("hidden");
-        this.elInstructionsOverlay.classList.add("hidden");
-        this.elExitOverlay.classList.add("hidden");
-        this.started = false;
-        this.elTitleOverlay.classList.remove("hidden");
-        this.audio.playClick(0.9);
+      document.getElementById("btn-home").addEventListener("click", returnToMainMenu);
+      document.getElementById("btn-win-menu").addEventListener("click", returnToMainMenu);
+      document.getElementById("btn-go-menu").addEventListener("click", returnToMainMenu);
+      document.getElementById("btn-go-retry").addEventListener("click", () => {
+        this.resetLevel();
       });
       this.elPrevLevelBtn.addEventListener("click", () => {
         if (this.currentLevelIdx > 0) {
@@ -348,10 +369,7 @@
           if ((e.key === "Enter" || e.key === " ") &&
               !this.elTitleOverlay.classList.contains("hidden")) {
             e.preventDefault();
-            this.started = true;
-            this.elTitleOverlay.classList.add("hidden");
-            this.audio.ensureContext();
-            this.audio.playClick(1.1);
+            startPlay();
           }
           return;
         }
@@ -389,13 +407,57 @@
       off.classList.toggle("hidden", !this.audio.muted);
     }
 
-    loadLevel(idx, playSound = true) {
+    // Centralized state machine transition handler
+    setState(nextState) {
+      if (this.winDelayTimer) {
+        clearTimeout(this.winDelayTimer);
+        this.winDelayTimer = null;
+      }
+      this.gameState = nextState;
+      if (this.elAppShell) this.elAppShell.setAttribute("data-game-state", nextState);
+
+      // Hide transient modals before showing the state's primary overlay
+      this.elTitleOverlay.classList.add("hidden");
+      this.elInstructionsOverlay.classList.add("hidden");
+      this.elExitOverlay.classList.add("hidden");
+      this.elLevelsOverlay.classList.add("hidden");
+      this.elWinOverlay.classList.add("hidden");
+      this.elGameOverOverlay.classList.add("hidden");
+      this.elCompleteOverlay.classList.add("hidden");
+
+      if (nextState === GAME_STATE.MAIN_MENU) {
+        this.started = false;
+        this.won = false;
+        this.gameOver = false;
+        this.elTitleOverlay.classList.remove("hidden");
+      } else if (nextState === GAME_STATE.LEVEL_COMPLETED) {
+        this.started = true;
+        this.won = true;
+        this.gameOver = false;
+        this.elWinOverlay.classList.remove("hidden");
+      } else if (nextState === GAME_STATE.GAME_OVER) {
+        this.started = true;
+        this.won = false;
+        this.gameOver = true;
+        this.elGameOverOverlay.classList.remove("hidden");
+      } else {
+        // Active gameplay state: LEVEL_1, LEVEL_2, or level_3..level_8
+        this.started = true;
+        this.won = false;
+        this.gameOver = false;
+      }
+
+      this.updateHUD();
+    }
+
+    loadLevel(idx, playSound = true, enterState = true) {
       if (this.winDelayTimer) {
         clearTimeout(this.winDelayTimer);
         this.winDelayTimer = null;
       }
       this.currentLevelIdx = idx;
       this.level = this.levels[idx];
+      this.maxMoves = this.level.maxMoves || Math.max(5, (this.level.par || 3) + 5);
       this.tiles = this.level.tiles.map((t) => {
         const clone = Object.assign({}, t);
         clone.visAngle = targetVisualAngle(clone);
@@ -408,6 +470,7 @@
       this.moves = 0;
       this.history = [];
       this.won = false;
+      this.gameOver = false;
       this.hintKey = null;
       this.hintTimer = 0;
       this.prevLitSet.clear();
@@ -418,7 +481,11 @@
       this.computeLayout();
       this.buildDesertRuins(idx);
       this.traceOptics(false);
-      this.updateHUD();
+      if (enterState) {
+        this.setState(levelStateForIndex(idx));
+      } else {
+        this.updateHUD();
+      }
       this.updateInspector(null);
 
       if (playSound) this.audio.playClick(0.85);
@@ -429,7 +496,7 @@
     }
 
     undo() {
-      if (this.won || this.history.length === 0) return;
+      if (this.won || this.gameOver || this.history.length === 0) return;
       const prev = this.history.pop();
       const tile = this.tileMap.get(prev.key);
       if (tile) {
@@ -444,7 +511,7 @@
     }
 
     triggerHint() {
-      if (this.won) return;
+      if (this.won || this.gameOver) return;
       // Find first rotatable tile not at its solution state
       const candidate = this.tiles.find((t) => {
         if (!isRotatable(t) || t.solution === undefined) return false;
@@ -574,16 +641,16 @@
     }
 
     onPointerMove(e) {
-      if (!this.started || !this.elLevelsOverlay.classList.contains("hidden")) return;
+      if (!this.started || this.won || this.gameOver || !this.elLevelsOverlay.classList.contains("hidden")) return;
       const hit = this.pickCell(e.clientX, e.clientY);
       this.hoverKey = hit ? hit.key : null;
       const tile = hit ? this.tileMap.get(hit.key) : null;
-      this.canvas.style.cursor = isRotatable(tile) && !this.won ? "pointer" : "default";
+      this.canvas.style.cursor = isRotatable(tile) && !this.won && !this.gameOver ? "pointer" : "default";
       this.updateInspector(tile);
     }
 
     onPointerDown(e) {
-      if (!this.started || this.won) return;
+      if (!this.started || this.won || this.gameOver) return;
       if (!this.elLevelsOverlay.classList.contains("hidden")) return;
       this.audio.ensureContext();
       const hit = this.pickCell(e.clientX, e.clientY);
@@ -867,8 +934,8 @@
 
       this.prevLitSet = newLitSet;
 
-      // Check victory
-      if (withEffects && !this.won && totalReceivers > 0 && newLitSet.size === totalReceivers) {
+      // Check LEVEL_COMPLETED victory first (solving on the final move counts as a win!)
+      if (withEffects && !this.won && !this.gameOver && totalReceivers > 0 && newLitSet.size === totalReceivers) {
         this.won = true;
         const par = this.level.par || this.moves;
         const stars = this.moves <= par ? 3 : this.moves <= par + 2 ? 2 : 1;
@@ -889,29 +956,64 @@
         this.winDelayTimer = setTimeout(() => {
           this.showWinCard(stars);
         }, 720);
+        return;
+      }
+
+      // Check GAME_OVER when moves reach maxMoves without lighting every glyph
+      if (withEffects && !this.won && !this.gameOver && this.moves >= this.maxMoves) {
+        this.gameOver = true;
+        this.audio.playGameOver();
+        this.winDelayTimer = setTimeout(() => {
+          this.showGameOverCard(newLitSet.size, totalReceivers);
+        }, 380);
       }
     }
 
     showWinCard(stars) {
+      document.getElementById("win-eyebrow").textContent =
+        this.currentLevelIdx === 0
+          ? "LEVEL 1 COMPLETED"
+          : this.currentLevelIdx === 1
+          ? "LEVEL 2 COMPLETED"
+          : "LEVEL COMPLETED";
       document.getElementById("win-title").textContent = this.level.name;
       document.getElementById("win-moves").textContent = String(this.moves);
+      document.getElementById("win-limit").textContent = String(this.maxMoves);
       document.getElementById("win-par").textContent = String(this.level.par);
       const starEls = document.querySelectorAll("#win-stars .star");
       starEls.forEach((el, i) => el.classList.toggle("lit", i < stars));
       const nextBtn = document.getElementById("btn-next");
-      nextBtn.textContent = this.currentLevelIdx + 1 < this.levels.length ? "Next Chamber" : "View Mastery";
-      this.elWinOverlay.classList.remove("hidden");
+      nextBtn.textContent =
+        this.currentLevelIdx === 0
+          ? "Level 2"
+          : this.currentLevelIdx + 1 < this.levels.length
+          ? "Next Level"
+          : "View Mastery";
+      this.setState(GAME_STATE.LEVEL_COMPLETED);
+    }
+
+    showGameOverCard(litCount, totalCount) {
+      document.getElementById("go-glyphs").textContent = `${litCount} / ${totalCount}`;
+      document.getElementById("go-moves").textContent = `${this.moves} / ${this.maxMoves}`;
+      document.getElementById("gameover-sub").textContent =
+        `Out of moves in ${this.level.name}. Realign the optics within ${this.maxMoves} moves.`;
+      this.setState(GAME_STATE.GAME_OVER);
     }
 
     updateHUD() {
+      const remaining = Math.max(0, this.maxMoves - this.moves);
       this.elLevel.textContent = `${this.currentLevelIdx + 1} / ${this.levels.length}`;
-      this.elMoves.textContent = `${this.moves} / ${this.level.par}`;
+      this.elMoves.textContent = `${this.moves} / ${this.maxMoves}`;
+      if (this.elMovesBadge) {
+        this.elMovesBadge.classList.toggle("moves-low", remaining === 2 && !this.won && !this.gameOver);
+        this.elMovesBadge.classList.toggle("moves-critical", remaining <= 1 && !this.won && !this.gameOver);
+      }
       const total = this.tiles.filter((t) => t.type === "receiver").length;
       const lit = Array.from(this.receiverStatus.values()).filter((s) => s.lit).length;
       this.elGlyphs.textContent = `${lit} / ${total}`;
       this.elChamberName.textContent = this.level.name;
       this.elChamberSub.textContent = this.level.subtitle;
-      this.elUndoBtn.disabled = this.history.length === 0 || this.won;
+      this.elUndoBtn.disabled = this.history.length === 0 || this.won || this.gameOver;
       if (this.elPrevLevelBtn) this.elPrevLevelBtn.disabled = this.currentLevelIdx <= 0;
       if (this.elNextLevelBtn) this.elNextLevelBtn.disabled = this.currentLevelIdx >= this.levels.length - 1;
     }

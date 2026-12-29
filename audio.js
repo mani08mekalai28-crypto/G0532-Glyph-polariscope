@@ -171,6 +171,28 @@
         osc.stop(t + 0.38);
       });
     }
+
+    // Low descending bronze chime when player runs out of moves (Game Over)
+    playGameOver() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [329.63, 277.18, 220.0].forEach((freq, i) => {
+        const t = now + i * 0.14;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "triangle";
+        osc.frequency.setValueAtTime(freq, t);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.94, t + 0.38);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.linearRampToValueAtTime(0.09, t + 0.03);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 0.45);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.48);
+      });
+    }
   }
 
   window.PolariscopeAudio = PolariscopeAudio;

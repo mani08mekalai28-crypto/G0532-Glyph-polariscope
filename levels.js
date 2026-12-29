@@ -13,6 +13,7 @@
       cols: 5,
       rows: 3,
       par: 2,
+      maxMoves: 6,
       tiles: [
         { type: "emitter", x: 0, y: 0, dir: 0, color: "white", pol: "unpol" },
         { type: "mirror", x: 2, y: 0, state: 0, solution: 1 }, // / -> \ (goes Down)
@@ -29,6 +30,7 @@
       cols: 6,
       rows: 3,
       par: 1,
+      maxMoves: 5,
       tiles: [
         { type: "emitter", x: 0, y: 1, dir: 0, color: "amber", pol: 0 },
         { type: "pillar", x: 1, y: 0 },
@@ -46,6 +48,7 @@
       cols: 6,
       rows: 5,
       par: 3,
+      maxMoves: 8,
       tiles: [
         { type: "emitter", x: 0, y: 1, dir: 0, color: "cyan", pol: 90 },
         { type: "pillar", x: 3, y: 1 },
@@ -64,6 +67,7 @@
       cols: 7,
       rows: 5,
       par: 4,
+      maxMoves: 9,
       tiles: [
         { type: "emitter", x: 0, y: 2, dir: 0, color: "white", pol: "unpol" },
         { type: "splitter", x: 2, y: 2, state: 0, solution: 1 }, // straight + Down
@@ -84,6 +88,7 @@
       cols: 7,
       rows: 5,
       par: 5,
+      maxMoves: 10,
       tiles: [
         { type: "emitter", x: 0, y: 1, dir: 0, color: "amber", pol: 45 },
         { type: "emitter", x: 3, y: 4, dir: 3, color: "cyan", pol: 0 },
@@ -106,6 +111,7 @@
       cols: 8,
       rows: 5,
       par: 7,
+      maxMoves: 13,
       tiles: [
         { type: "emitter", x: 0, y: 2, dir: 0, color: "magenta", pol: 0 },
         { type: "splitter", x: 2, y: 2, state: 1, solution: 0 }, // / : straight Right + Up
@@ -132,6 +138,7 @@
       cols: 8,
       rows: 6,
       par: 9,
+      maxMoves: 16,
       tiles: [
         { type: "emitter", x: 0, y: 2, dir: 0, color: "white", pol: "unpol" },
         { type: "splitter", x: 2, y: 2, state: 1, solution: 0 }, // / : Right + Up
@@ -162,6 +169,7 @@
       cols: 8,
       rows: 6,
       par: 8,
+      maxMoves: 14,
       tiles: [
         { type: "emitter", x: 0, y: 2, dir: 0, color: "white", pol: "unpol" },
         { type: "emitter", x: 0, y: 4, dir: 0, color: "cyan", pol: 0 },

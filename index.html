@@ -7,7 +7,7 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="app-shell">
+  <div class="app-shell" id="app-shell" data-game-state="main_menu">
     <!-- Top Instrument Bar -->
     <header class="hud-bar" aria-label="Game controls">
       <div class="brand">
@@ -20,9 +20,9 @@
           <span class="stat-label">CHAMBER</span>
           <span class="stat-value" id="hud-level">1 / 8</span>
         </div>
-        <div class="stat-pill" id="moves-badge" title="Rotations used vs par">
+        <div class="stat-pill" id="moves-badge" title="Moves used out of move limit">
           <span class="stat-label">MOVES</span>
-          <span class="stat-value" id="hud-moves">0 / 2</span>
+          <span class="stat-value" id="hud-moves">0 / 6</span>
         </div>
         <div class="stat-pill" id="glyph-badge" title="Glyphs illuminated">
           <span class="stat-label">GLYPHS</span>
@@ -260,10 +260,10 @@
         </div>
       </section>
 
-      <!-- Level Complete Overlay -->
+      <!-- Level Completed Overlay -->
       <section class="overlay hidden" id="win-overlay">
         <div class="overlay-card win-card">
-          <p class="win-eyebrow" id="win-eyebrow">CHAMBER HARMONIZED</p>
+          <p class="win-eyebrow" id="win-eyebrow">LEVEL COMPLETED</p>
           <h2 class="win-title" id="win-title">I. First Light</h2>
           <div class="stars-row" id="win-stars" aria-label="Star rating">
             <span class="star">★</span>
@@ -276,13 +276,43 @@
               <span class="metric-val" id="win-moves">2</span>
             </div>
             <div class="metric">
+              <span class="metric-label">LIMIT</span>
+              <span class="metric-val" id="win-limit">6</span>
+            </div>
+            <div class="metric">
               <span class="metric-label">PAR</span>
               <span class="metric-val" id="win-par">2</span>
             </div>
           </div>
           <div class="win-actions">
+            <button class="secondary-btn" id="btn-win-menu">Main Menu</button>
             <button class="secondary-btn" id="btn-replay">Replay</button>
-            <button class="primary-btn" id="btn-next">Next Chamber</button>
+            <button class="primary-btn" id="btn-next">Next Level</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Game Over Overlay -->
+      <section class="overlay hidden" id="gameover-overlay">
+        <div class="overlay-card gameover-card">
+          <p class="gameover-eyebrow">GAME OVER</p>
+          <h2 class="gameover-title">Out of Moves</h2>
+          <p class="title-copy" id="gameover-sub">
+            The sunlight faded before every monolith glyph awakened.
+          </p>
+          <div class="win-metrics">
+            <div class="metric">
+              <span class="metric-label">GLYPHS</span>
+              <span class="metric-val" id="go-glyphs">0 / 1</span>
+            </div>
+            <div class="metric">
+              <span class="metric-label">MOVES</span>
+              <span class="metric-val" id="go-moves">6 / 6</span>
+            </div>
+          </div>
+          <div class="win-actions">
+            <button class="secondary-btn" id="btn-go-menu">Main Menu</button>
+            <button class="primary-btn" id="btn-go-retry">Try Again</button>
           </div>
         </div>
       </section>
