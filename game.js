@@ -217,6 +217,8 @@
       this.elUndoBtn = document.getElementById("btn-undo");
 
       this.elTitleOverlay = document.getElementById("title-overlay");
+      this.elInstructionsOverlay = document.getElementById("instructions-overlay");
+      this.elExitOverlay = document.getElementById("exit-overlay");
       this.elLevelsOverlay = document.getElementById("levels-overlay");
       this.elLevelsGrid = document.getElementById("levels-grid");
       this.elWinOverlay = document.getElementById("win-overlay");
@@ -232,11 +234,48 @@
       this.canvas.addEventListener("pointerdown", (e) => this.onPointerDown(e));
       this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
-      document.getElementById("btn-play").addEventListener("click", () => {
+      const startPlay = () => {
         this.started = true;
         this.elTitleOverlay.classList.add("hidden");
+        this.elInstructionsOverlay.classList.add("hidden");
+        this.elExitOverlay.classList.add("hidden");
         this.audio.ensureContext();
         this.audio.playClick(1.1);
+      };
+
+      document.getElementById("btn-play").addEventListener("click", startPlay);
+
+      document.getElementById("btn-instructions").addEventListener("click", () => {
+        this.audio.ensureContext();
+        this.audio.playClick(0.95);
+        this.elInstructionsOverlay.classList.remove("hidden");
+      });
+      document.getElementById("btn-close-instructions").addEventListener("click", () => {
+        this.elInstructionsOverlay.classList.add("hidden");
+      });
+      document.getElementById("btn-inst-back").addEventListener("click", () => {
+        this.elInstructionsOverlay.classList.add("hidden");
+      });
+      document.getElementById("btn-inst-play").addEventListener("click", startPlay);
+
+      document.getElementById("btn-exit").addEventListener("click", () => {
+        this.audio.ensureContext();
+        this.audio.playClick(0.75);
+        // Attempt closing the tab; browsers block closing user-opened tabs, so show farewell screen as fallback
+        try {
+          window.close();
+        } catch (_) {}
+        setTimeout(() => {
+          if (!window.closed) {
+            this.elTitleOverlay.classList.add("hidden");
+            this.elExitOverlay.classList.remove("hidden");
+          }
+        }, 80);
+      });
+      document.getElementById("btn-exit-return").addEventListener("click", () => {
+        this.elExitOverlay.classList.add("hidden");
+        this.elTitleOverlay.classList.remove("hidden");
+        this.audio.playClick(1.0);
       });
 
       document.getElementById("btn-levels").addEventListener("click", () => this.openLevelsModal());
@@ -273,7 +312,16 @@
 
       window.addEventListener("keydown", (e) => {
         if (!this.started) {
-          if (e.key === "Enter" || e.key === " ") {
+          if (e.key === "Escape") {
+            this.elInstructionsOverlay.classList.add("hidden");
+            if (!this.elExitOverlay.classList.contains("hidden")) {
+              this.elExitOverlay.classList.add("hidden");
+              this.elTitleOverlay.classList.remove("hidden");
+            }
+            return;
+          }
+          if ((e.key === "Enter" || e.key === " ") &&
+              !this.elTitleOverlay.classList.contains("hidden")) {
             e.preventDefault();
             this.started = true;
             this.elTitleOverlay.classList.add("hidden");
