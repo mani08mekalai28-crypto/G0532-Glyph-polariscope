@@ -139,6 +139,7 @@
       this.collisionCooldown = new Map();
       this.collisionFlash = new Map();
       this.collisionCount = 0;
+      this.maxHazards = 12;
       this.tidePhase = "flood"; // "flood" (+1 -> Right) | "ebb" (-1 -> Left)
       this.tideInterval = 8;    // seconds per ebb/flood interval
       this.tideTimer = 0;
@@ -1271,11 +1272,13 @@
       this.setState(GAME_STATE.LEVEL_COMPLETED);
     }
 
-    showGameOverCard(litCount, totalCount) {
+    showGameOverCard(litCount, totalCount, reason = "moves") {
       document.getElementById("go-glyphs").textContent = `${litCount} / ${totalCount}`;
       document.getElementById("go-moves").textContent = `${this.moves} / ${this.maxMoves}`;
       document.getElementById("gameover-sub").textContent =
-        `Out of moves in ${this.level.name}. Realign the optics within ${this.maxMoves} moves.`;
+        reason === "hazard"
+          ? `Desert hazards overwhelmed the optics (${this.collisionCount} impacts) before all stress lines illuminated.`
+          : `Out of moves in ${this.level.name}. Realign the optics within ${this.maxMoves} moves.`;
       this.setState(GAME_STATE.GAME_OVER);
     }
 
@@ -1690,6 +1693,17 @@
                 color: sparkCol,
                 life: 0.72,
               });
+
+              // Hazard failure condition on Level 2+ (kept inactive on beginner-friendly Level 1)
+              if (this.currentLevelIdx > 0 && this.started && !this.won && !this.gameOver && this.collisionCount >= this.maxHazards) {
+                this.gameOver = true;
+                this.audio.playGameOver();
+                const litCount = Array.from(this.receiverStatus.values()).filter((s) => s.lit).length;
+                const totalCount = this.tiles.filter((t) => t.type === "receiver").length;
+                this.winDelayTimer = setTimeout(() => {
+                  this.showGameOverCard(litCount, totalCount, "hazard");
+                }, 320);
+              }
             }
           }
         }
