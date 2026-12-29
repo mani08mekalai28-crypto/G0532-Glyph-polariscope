@@ -8,7 +8,7 @@
   const LEVELS = [
     // Chamber 1: Clean Two-Node Polariscope Bench (Light Source -> Polarizer -> Transparent Bridge -> Analyzer -> Glyph)
     {
-      name: "I. First Light",
+      name: "I. Sandstone Court",
       subtitle: "Align Polarizer (P) and Analyzer (A) across the transparent bridge to 45°.",
       cols: 6,
       rows: 3,
