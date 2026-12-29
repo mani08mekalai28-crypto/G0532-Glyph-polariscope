@@ -539,6 +539,9 @@
 
       this.computeLayout();
       this.buildDesertRuins(idx);
+      // Scale Ebb & Flood reversal speed with level difficulty (calmer on Level 1, faster on higher chambers)
+      this.tideInterval = idx === 0 ? 10 : Math.max(4, 8 - Math.floor(idx * 0.6));
+      this.tideTimer = 0;
       this.initHazards(idx);
       this.initWindGusts(idx);
       this.selectDefaultFilter();
@@ -1589,7 +1592,9 @@
         h.spin += dt * (h.kind === "whirlwind" ? 6.5 : 3.2);
         if (h.flash > 0) h.flash = Math.max(0, h.flash - dt * 2.8);
 
-        h.x += (h.vx + this.tideDir * 18) * dt;
+        // Combine hazard velocity with stronger reversing Ebb/Flood current on higher levels
+        const tidePush = 18 + Math.min(22, this.currentLevelIdx * 4);
+        h.x += (h.vx + this.tideDir * tidePush) * dt;
         h.y += h.vy * dt;
 
         // Keep hazard sprite bouncing gently inside the circular sandstone court boundary
@@ -1703,7 +1708,7 @@
     initWindGusts(levelIdx) {
       this.windGusts = [];
       if (levelIdx === 0) return;
-      const count = levelIdx < 4 ? 2 : 3;
+      const count = levelIdx < 3 ? 2 : levelIdx < 6 ? 3 : 4;
       const rand = this.seededRand(levelIdx * 43 + 7);
       for (let i = 0; i < count; i++) {
         this.windGusts.push({
@@ -1711,7 +1716,7 @@
           yFrac: 0.22 + (i + 0.5) / count * 0.56,
           len: this.board.cell * (1.8 + rand() * 1.2),
           h: Math.max(12, this.board.cell * 0.22),
-          speed: 95 + rand() * 55,
+          speed: 95 + levelIdx * 14 + rand() * 55,
           alpha: 0.2 + rand() * 0.16,
           phase: rand() * Math.PI * 2,
         });
