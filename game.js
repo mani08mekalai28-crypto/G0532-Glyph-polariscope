@@ -1445,6 +1445,10 @@
     }
 
     spawnSparks(x, y, color, count) {
+      // Cap active particles for consistently smooth 60fps browser performance
+      if (this.particles.length > 220) {
+        this.particles.splice(0, this.particles.length - 180);
+      }
       for (let i = 0; i < count; i++) {
         const a = Math.random() * Math.PI * 2;
         const spd = 28 + Math.random() * 95;
