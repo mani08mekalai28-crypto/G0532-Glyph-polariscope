@@ -85,8 +85,10 @@ body {
 
 .hud-stats {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
 }
 
 .stat-pill {
@@ -1041,6 +1043,27 @@ body {
 .stat-pill.tide-pill.ebb {
   border-color: rgba(247, 198, 112, 0.58);
   color: #ffe3b0;
+}
+
+.stat-pill.align-ok {
+  border-color: rgba(255, 196, 72, 0.78);
+  color: #ffe285;
+}
+
+.stat-pill.wind-pill.calm {
+  border-color: rgba(247, 216, 148, 0.24);
+  color: var(--ink-muted);
+}
+
+.stat-pill.wind-pill.active {
+  border-color: rgba(255, 178, 72, 0.75);
+  color: #ffd599;
+}
+
+.stat-pill.wind-pill.severe {
+  border-color: rgba(255, 110, 95, 0.85);
+  color: #ffb8ac;
+  animation: movesPulse 1.1s ease-in-out infinite;
 }
 
 @keyframes movesPulse {

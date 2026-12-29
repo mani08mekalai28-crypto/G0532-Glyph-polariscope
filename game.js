@@ -143,6 +143,7 @@
       this.tideInterval = 8;    // seconds per ebb/flood interval
       this.tideTimer = 0;
       this.tideDir = 1;
+      this.levelTimer = 0;
       this.winDelayTimer = null;
 
       this.initDust();
@@ -247,6 +248,11 @@
       this.elGlyphs = document.getElementById("hud-glyphs");
       this.elTideBadge = document.getElementById("tide-badge");
       this.elTide = document.getElementById("hud-tide");
+      this.elTimer = document.getElementById("hud-timer");
+      this.elAlignBadge = document.getElementById("align-badge");
+      this.elAlign = document.getElementById("hud-align");
+      this.elWindBadge = document.getElementById("wind-badge");
+      this.elWind = document.getElementById("hud-wind");
       this.elChamberName = document.getElementById("chamber-name");
       this.elChamberSub = document.getElementById("chamber-sub");
       this.elInspectorText = document.getElementById("inspector-text");
@@ -542,6 +548,7 @@
       // Scale Ebb & Flood reversal speed with level difficulty (calmer on Level 1, faster on higher chambers)
       this.tideInterval = idx === 0 ? 10 : Math.max(4, 8 - Math.floor(idx * 0.6));
       this.tideTimer = 0;
+      this.levelTimer = 0;
       this.initHazards(idx);
       this.initWindGusts(idx);
       this.selectDefaultFilter();
@@ -1285,9 +1292,29 @@
       this.elGlyphs.textContent = `${lit} / ${total}`;
       this.elChamberName.textContent = this.level.name;
       this.elChamberSub.textContent = this.level.subtitle;
-      this.elUndoBtn.disabled = this.history.length === 0 || this.won || this.gameOver;
+      if (this.elUndoBtn) this.elUndoBtn.disabled = this.history.length === 0 || this.won || this.gameOver;
       if (this.elPrevLevelBtn) this.elPrevLevelBtn.disabled = this.currentLevelIdx <= 0;
       if (this.elNextLevelBtn) this.elNextLevelBtn.disabled = this.currentLevelIdx >= this.levels.length - 1;
+
+      // Filter alignment summary pill
+      if (this.elAlign && this.elAlignBadge) {
+        const alignable = this.tiles.filter((t) => isRotatable(t) && t.solution !== undefined);
+        const matched = alignable.filter((t) => (t.type === "polarizer" ? t.angle === t.solution : t.state === t.solution)).length;
+        const ok = alignable.length > 0 && matched === alignable.length;
+        this.elAlign.textContent = ok ? "ALIGNED" : `${matched} / ${alignable.length}`;
+        this.elAlignBadge.classList.toggle("align-ok", ok);
+      }
+
+      // Wind warning pill
+      if (this.elWind && this.elWindBadge) {
+        const gusts = this.windGusts ? this.windGusts.length : 0;
+        const label = gusts === 0 ? "CALM" : gusts >= 3 ? "SEVERE" : "ACTIVE";
+        this.elWind.textContent = label;
+        this.elWindBadge.classList.toggle("calm", gusts === 0);
+        this.elWindBadge.classList.toggle("active", gusts > 0 && gusts < 3);
+        this.elWindBadge.classList.toggle("severe", gusts >= 3);
+      }
+
       this.updateTwoNodeReadout();
       this.updateTutorialBanner();
     }
@@ -1457,6 +1484,17 @@
       const stressEase = 1 - Math.exp(-(targetStress > this.stressGlow ? 5.2 : 8.5) * dt);
       this.stressGlow += (targetStress - this.stressGlow) * stressEase;
       if (Math.abs(targetStress - this.stressGlow) < 0.005) this.stressGlow = targetStress;
+
+      // Elapsed level timer (runs while actively playing)
+      if (this.started && !this.won && !this.gameOver) {
+        this.levelTimer += dt;
+        if (this.elTimer) {
+          const secs = Math.floor(this.levelTimer);
+          const m = Math.floor(secs / 60);
+          const s = String(secs % 60).padStart(2, "0");
+          this.elTimer.textContent = `${m}:${s}`;
+        }
+      }
 
       // Ebb & Flood interval timer: reverse tide/wind current direction every tideInterval seconds
       this.tideTimer += dt;

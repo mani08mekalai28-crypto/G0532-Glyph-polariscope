@@ -16,21 +16,33 @@
       </div>
 
       <div class="hud-stats">
-        <div class="stat-pill" id="level-badge" title="Current chamber">
-          <span class="stat-label">CHAMBER</span>
+        <div class="stat-pill" id="level-badge" title="Current level">
+          <span class="stat-label">LEVEL</span>
           <span class="stat-value" id="hud-level">1 / 8</span>
+        </div>
+        <div class="stat-pill" id="glyph-badge" title="Objective progress">
+          <span class="stat-label">OBJECTIVE</span>
+          <span class="stat-value" id="hud-glyphs">0 / 1</span>
         </div>
         <div class="stat-pill" id="moves-badge" title="Moves used out of move limit">
           <span class="stat-label">MOVES</span>
-          <span class="stat-value" id="hud-moves">0 / 6</span>
+          <span class="stat-value" id="hud-moves">0 / 8</span>
         </div>
-        <div class="stat-pill" id="glyph-badge" title="Glyphs illuminated">
-          <span class="stat-label">GLYPHS</span>
-          <span class="stat-value" id="hud-glyphs">0 / 1</span>
+        <div class="stat-pill" id="timer-badge" title="Elapsed level timer">
+          <span class="stat-label">TIME</span>
+          <span class="stat-value" id="hud-timer">0:00</span>
+        </div>
+        <div class="stat-pill" id="align-badge" title="Cross-filter alignment">
+          <span class="stat-label">ALIGN</span>
+          <span class="stat-value" id="hud-align">0 / 2</span>
         </div>
         <div class="stat-pill tide-pill flood" id="tide-badge" title="Ebb & Flood current direction">
           <span class="stat-label">TIDE</span>
           <span class="stat-value" id="hud-tide">FLOOD → 8s</span>
+        </div>
+        <div class="stat-pill wind-pill calm" id="wind-badge" title="Desert wind hazard warning">
+          <span class="stat-label">WIND</span>
+          <span class="stat-value" id="hud-wind">CALM</span>
         </div>
       </div>
 
