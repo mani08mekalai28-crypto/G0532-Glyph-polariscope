@@ -570,12 +570,19 @@
       }
     }
 
+    isLevelUnlocked(idx) {
+      if (idx === 0) return true;
+      return (this.progress[idx - 1] || 0) > 0;
+    }
+
     openLevelsModal() {
       this.elLevelsGrid.innerHTML = "";
       this.levels.forEach((lv, i) => {
         const stars = this.progress[i] || 0;
+        const unlocked = this.isLevelUnlocked(i);
         const btn = document.createElement("button");
-        btn.className = "level-tile" + (i === this.currentLevelIdx ? " active" : "");
+        btn.className = "level-tile" + (i === this.currentLevelIdx ? " active" : "") + (unlocked ? "" : " locked");
+        btn.disabled = !unlocked;
         const roman = lv.name.split(".")[0];
         const shortName = lv.name.split(".").slice(1).join(".").trim();
         let starsHtml = "";
@@ -584,10 +591,11 @@
         }
         btn.innerHTML = `
           <span class="level-tile-num">${roman}</span>
-          <span class="level-tile-name">${shortName}</span>
-          <span class="level-tile-stars">${starsHtml}</span>
+          <span class="level-tile-name">${unlocked ? shortName : "Locked"}</span>
+          <span class="level-tile-stars">${unlocked ? starsHtml : "🔒"}</span>
         `;
         btn.addEventListener("click", () => {
+          if (!unlocked) return;
           this.elLevelsOverlay.classList.add("hidden");
           this.elWinOverlay.classList.add("hidden");
           this.started = true;
@@ -1141,11 +1149,12 @@
     }
 
     showWinCard(stars) {
+      const nextNum = this.currentLevelIdx + 2;
       document.getElementById("win-eyebrow").textContent =
         this.currentLevelIdx === 0
-          ? "LEVEL 1 COMPLETED"
-          : this.currentLevelIdx === 1
-          ? "LEVEL 2 COMPLETED"
+          ? "LEVEL 1 COMPLETED · LEVEL 2 UNLOCKED"
+          : this.currentLevelIdx + 1 < this.levels.length
+          ? `LEVEL ${this.currentLevelIdx + 1} COMPLETED · LEVEL ${nextNum} UNLOCKED`
           : "LEVEL COMPLETED";
       document.getElementById("win-title").textContent = this.level.name;
       document.getElementById("win-moves").textContent = String(this.moves);
