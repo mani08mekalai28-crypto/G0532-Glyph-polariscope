@@ -566,7 +566,9 @@
     }
 
     resetLevel() {
-      this.loadLevel(this.currentLevelIdx, true);
+      this.elWinOverlay.classList.add("hidden");
+      this.elGameOverOverlay.classList.add("hidden");
+      this.loadLevel(this.currentLevelIdx, true, true);
     }
 
     undo() {
