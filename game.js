@@ -215,6 +215,10 @@
       this.elInspectorText = document.getElementById("inspector-text");
       this.elInspectorDot = document.getElementById("inspector-dot");
       this.elUndoBtn = document.getElementById("btn-undo");
+      this.elPrevLevelBtn = document.getElementById("btn-prev-level");
+      this.elNextLevelBtn = document.getElementById("btn-next-level");
+      this.elCaption = document.getElementById("chamber-caption");
+      this.elBottomDock = document.getElementById("bottom-dock");
 
       this.elTitleOverlay = document.getElementById("title-overlay");
       this.elInstructionsOverlay = document.getElementById("instructions-overlay");
@@ -279,6 +283,27 @@
       });
 
       document.getElementById("btn-levels").addEventListener("click", () => this.openLevelsModal());
+      document.getElementById("btn-home").addEventListener("click", () => {
+        this.elLevelsOverlay.classList.add("hidden");
+        this.elWinOverlay.classList.add("hidden");
+        this.elInstructionsOverlay.classList.add("hidden");
+        this.elExitOverlay.classList.add("hidden");
+        this.started = false;
+        this.elTitleOverlay.classList.remove("hidden");
+        this.audio.playClick(0.9);
+      });
+      this.elPrevLevelBtn.addEventListener("click", () => {
+        if (this.currentLevelIdx > 0) {
+          this.elWinOverlay.classList.add("hidden");
+          this.loadLevel(this.currentLevelIdx - 1, true);
+        }
+      });
+      this.elNextLevelBtn.addEventListener("click", () => {
+        if (this.currentLevelIdx + 1 < this.levels.length) {
+          this.elWinOverlay.classList.add("hidden");
+          this.loadLevel(this.currentLevelIdx + 1, true);
+        }
+      });
       document.getElementById("btn-close-levels").addEventListener("click", () => this.elLevelsOverlay.classList.add("hidden"));
       document.getElementById("btn-hint").addEventListener("click", () => this.triggerHint());
       document.getElementById("btn-undo").addEventListener("click", () => this.undo());
@@ -490,23 +515,34 @@
       if (!this.level) return;
       const cols = this.level.cols;
       const rows = this.level.rows;
-      const padTop = 76;
-      const padBottom = 64;
-      const availW = this.viewW - 60;
-      const availH = this.viewH - padTop - padBottom;
 
-      // Fit rectangular grid inside circular polariscope brass bezel
+      // Measure live HUD caption & bottom dock so the entire court, bridges, and controls stay visible with zero clipping
+      const captionH = this.elCaption ? this.elCaption.offsetHeight : 44;
+      const dockH = this.elBottomDock ? this.elBottomDock.offsetHeight : 48;
+      const padTop = Math.max(48, captionH + 22);
+      const padBottom = Math.max(54, dockH + 22);
+      const padSide = Math.max(20, this.viewW * 0.035);
+
+      const availW = Math.max(180, this.viewW - padSide * 2);
+      const availH = Math.max(180, this.viewH - padTop - padBottom);
+
+      // Reserve exact room for the outer carved sandstone terrace (+28px) & corner pillars
+      const terracePad = Math.max(20, Math.min(30, Math.min(availW, availH) * 0.065));
+      const maxOuterR = Math.max(70, Math.min(availW, availH) * 0.5 - 4);
+      const maxInnerR = Math.max(50, maxOuterR - terracePad);
+
+      // Fit full rectangular bridge grid + pedestals comfortably inside maxInnerR
       const diag = Math.hypot(cols, rows);
-      const maxRingR = Math.min(availW, availH) * 0.49;
-      const cellByCircle = (maxRingR * 2 * 0.78) / diag;
-      const cellByBox = Math.min(availW / (cols + 1.1), availH / (rows + 0.9));
-      const cell = Math.max(40, Math.min(92, Math.min(cellByCircle, cellByBox)));
+      const cellByCircle = (maxInnerR * 2) / (diag + 0.85);
+      const cellByBox = Math.min((availW - terracePad * 2) / (cols + 0.8), (availH - terracePad * 2) / (rows + 0.8));
+      const cell = Math.max(24, Math.min(92, Math.min(cellByCircle, cellByBox)));
 
       const gridW = cols * cell;
       const gridH = rows * cell;
       const cx = this.viewW * 0.5;
       const cy = padTop + availH * 0.5;
-      const ringR = Math.max(Math.hypot(gridW, gridH) * 0.5 + cell * 0.48, Math.min(availW, availH) * 0.42);
+      const neededR = Math.hypot(gridW, gridH) * 0.5 + cell * 0.42;
+      const ringR = Math.min(maxInnerR, Math.max(neededR, maxInnerR * 0.88));
 
       this.board = {
         ox: cx - gridW * 0.5,
@@ -876,6 +912,8 @@
       this.elChamberName.textContent = this.level.name;
       this.elChamberSub.textContent = this.level.subtitle;
       this.elUndoBtn.disabled = this.history.length === 0 || this.won;
+      if (this.elPrevLevelBtn) this.elPrevLevelBtn.disabled = this.currentLevelIdx <= 0;
+      if (this.elNextLevelBtn) this.elNextLevelBtn.disabled = this.currentLevelIdx >= this.levels.length - 1;
     }
 
     updateInspector(tile) {

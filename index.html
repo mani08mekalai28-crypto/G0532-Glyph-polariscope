@@ -31,38 +31,27 @@
       </div>
 
       <div class="hud-actions">
+        <button class="icon-btn" id="btn-home" title="Title Screen" aria-label="Return to title screen">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 10.5L12 3l9 7.5"/>
+            <path d="M5 9.5V20h14V9.5"/>
+          </svg>
+        </button>
         <button class="icon-btn" id="btn-levels" title="Select Chamber" aria-label="Select Chamber">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8">
             <rect x="4" y="4" width="6" height="6" rx="1"/>
             <rect x="14" y="4" width="6" height="6" rx="1"/>
             <rect x="4" y="14" width="6" height="6" rx="1"/>
             <rect x="14" y="14" width="6" height="6" rx="1"/>
           </svg>
         </button>
-        <button class="icon-btn" id="btn-hint" title="Hint (H)" aria-label="Show hint">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
-            <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.2 1.4 1.3 2.4h5c.1-1 .6-1.8 1.3-2.4A6 6 0 0 0 12 3z"/>
-          </svg>
-        </button>
-        <button class="icon-btn" id="btn-undo" title="Undo (Z)" aria-label="Undo last rotation">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M9 14L4 9l5-5"/>
-            <path d="M20 20v-7a4 4 0 0 0-4-4H4"/>
-          </svg>
-        </button>
-        <button class="icon-btn" id="btn-reset" title="Reset Chamber (R)" aria-label="Reset chamber">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
-            <path d="M3 3v5h5"/>
-          </svg>
-        </button>
         <button class="icon-btn" id="btn-audio" title="Toggle Audio (M)" aria-label="Toggle audio">
-          <svg id="audio-icon-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg id="audio-icon-on" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
             <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
             <path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
           </svg>
-          <svg id="audio-icon-off" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg id="audio-icon-off" class="hidden" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
             <line x1="23" y1="9" x2="17" y2="15"/>
             <line x1="17" y1="9" x2="23" y2="15"/>
@@ -81,10 +70,35 @@
         <span class="chamber-sub" id="chamber-sub">Align the mirror and polarizer to awaken the glyph.</span>
       </div>
 
-      <!-- Bottom Live Optical Inspector -->
-      <div class="inspector-bar" id="inspector-bar">
-        <span class="inspector-dot" id="inspector-dot"></span>
-        <span id="inspector-text">Click rotatable optical mounts to turn · Right-click reverses</span>
+      <!-- Single-Screen Bottom Dock: Inspector + Always-Visible Player Controls -->
+      <div class="bottom-dock" id="bottom-dock" aria-label="Player controls and optical inspector">
+        <div class="inspector-bar" id="inspector-bar">
+          <span class="inspector-dot" id="inspector-dot"></span>
+          <span id="inspector-text">Click rotatable optical mounts to turn · Right-click reverses</span>
+        </div>
+
+        <div class="controls-row" role="toolbar" aria-label="Chamber controls">
+          <button class="ctrl-btn" id="btn-prev-level" title="Previous Chamber (←)" aria-label="Previous chamber">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+            <span class="ctrl-label">Prev</span>
+          </button>
+          <button class="ctrl-btn" id="btn-hint" title="Hint (H)" aria-label="Show hint">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.8 10.6c.7.6 1.2 1.4 1.3 2.4h5c.1-1 .6-1.8 1.3-2.4A6 6 0 0 0 12 3z"/></svg>
+            <span class="ctrl-label">Hint</span>
+          </button>
+          <button class="ctrl-btn" id="btn-undo" title="Undo (Z)" aria-label="Undo last rotation">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+            <span class="ctrl-label">Undo</span>
+          </button>
+          <button class="ctrl-btn" id="btn-reset" title="Reset Chamber (R)" aria-label="Reset chamber">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+            <span class="ctrl-label">Reset</span>
+          </button>
+          <button class="ctrl-btn" id="btn-next-level" title="Next Chamber (→)" aria-label="Next chamber">
+            <span class="ctrl-label">Next</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        </div>
       </div>
 
       <!-- Title Overlay (Floating over live animated Sandstone Monolith Court) -->
