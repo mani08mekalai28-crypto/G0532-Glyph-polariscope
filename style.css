@@ -289,6 +289,46 @@ body {
   color: #ffb0a8;
 }
 
+/* Simple on-screen tutorial prompt (Level 1) */
+.tutorial-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 5px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(44, 24, 14, 0.86);
+  border: 1px solid rgba(94, 242, 228, 0.48);
+  box-shadow: 0 4px 14px rgba(18, 8, 4, 0.45);
+  font-size: 0.72rem;
+  color: #e9fffc;
+  letter-spacing: 0.02em;
+  max-width: 92vw;
+  pointer-events: none;
+}
+
+.tutorial-banner.tut-done {
+  border-color: rgba(255, 196, 72, 0.78);
+  color: #fff2c6;
+  box-shadow: 0 0 16px rgba(255, 190, 38, 0.3);
+}
+
+.tut-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(94, 242, 228, 0.22);
+  color: #8ffff4;
+  font-size: 0.6rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  flex-shrink: 0;
+}
+
+.tutorial-banner.tut-done .tut-badge {
+  background: rgba(255, 190, 38, 0.26);
+  color: #ffe285;
+}
+
 /* Bottom Dock: Inspector + Player Controls (Always visible on single screen) */
 .bottom-dock {
   position: absolute;

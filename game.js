@@ -251,6 +251,8 @@
       this.elRoA = document.getElementById("ro-a");
       this.elRoDelta = document.getElementById("ro-delta");
       this.elRoTrans = document.getElementById("ro-trans");
+      this.elTutorialBanner = document.getElementById("tutorial-banner");
+      this.elTutorialText = document.getElementById("tutorial-text");
 
       // Clickable P / A node selector pills in the live two-node readout bar
       if (this.elRoP) {
@@ -1186,6 +1188,33 @@
       if (this.elPrevLevelBtn) this.elPrevLevelBtn.disabled = this.currentLevelIdx <= 0;
       if (this.elNextLevelBtn) this.elNextLevelBtn.disabled = this.currentLevelIdx >= this.levels.length - 1;
       this.updateTwoNodeReadout();
+      this.updateTutorialBanner();
+    }
+
+    // Dynamic simple on-screen guide on Level 1 teaching cross-filter rotation & stress lines
+    updateTutorialBanner() {
+      if (!this.elTutorialBanner || !this.elTutorialText) return;
+      const show = this.started && !this.won && !this.gameOver && this.currentLevelIdx === 0;
+      if (!show && !(this.currentLevelIdx === 0 && this.won)) {
+        this.elTutorialBanner.classList.add("hidden");
+        return;
+      }
+      this.elTutorialBanner.classList.remove("hidden");
+
+      const pNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "polarizer");
+      const aNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "analyzer");
+      const aligned = this.isFiltersAligned();
+
+      this.elTutorialBanner.classList.toggle("tut-done", aligned);
+      if (aligned) {
+        this.elTutorialText.textContent = "Stress lines illuminated! Both filters aligned at 45° across the bridge.";
+      } else if (pNode && pNode.angle !== pNode.solution) {
+        this.elTutorialText.textContent = "Step 1: Click P (or press Tab) and use ← / → or Scroll Wheel to set Polarizer P to 45°.";
+      } else if (aNode && aNode.angle !== aNode.solution) {
+        this.elTutorialText.textContent = "Step 2: Click A (or press Tab) and rotate Analyzer A to 45° to reveal glowing stress lines!";
+      } else {
+        this.elTutorialText.textContent = "Click a filter, then use ← / → or Scroll Wheel to align and highlight stress lines.";
+      }
     }
 
     // Live Malus's Law telemetry for Two-Node Polariscope (Polarizer P -> Transparent Bridge -> Analyzer A)
