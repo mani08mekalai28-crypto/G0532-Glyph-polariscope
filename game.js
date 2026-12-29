@@ -123,6 +123,9 @@
       this.board = { ox: 0, oy: 0, cell: 80, cols: 5, rows: 3, ringR: 260, cx: 500, cy: 350 };
       this.hoverKey = null;
       this.selectedKey = null;
+      this.draggingKey = null;
+      this.dragMoved = false;
+      this.dragStartPx = null;
       this.hintKey = null;
       this.hintTimer = 0;
       this.time = 0;
@@ -294,6 +297,7 @@
         this.updateInspector(null);
       });
       this.canvas.addEventListener("pointerdown", (e) => this.onPointerDown(e));
+      this.canvas.addEventListener("pointerup", (e) => this.onPointerUp(e));
       this.canvas.addEventListener("wheel", (e) => this.onWheel(e), { passive: false });
       this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 
@@ -429,6 +433,14 @@
         } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
           e.preventDefault();
           this.rotateSelected(true); // CCW (-45°)
+        } else if (key === "w") {
+          this.moveSelectedBy(0, -1);
+        } else if (key === "s") {
+          this.moveSelectedBy(0, 1);
+        } else if (key === "a") {
+          this.moveSelectedBy(-1, 0);
+        } else if (key === "d") {
+          this.moveSelectedBy(1, 0);
         } else if (e.key === "]") {
           if (this.currentLevelIdx + 1 < this.levels.length) {
             this.loadLevel(this.currentLevelIdx + 1, true);
@@ -702,9 +714,79 @@
       if (!this.started || this.won || this.gameOver || !this.elLevelsOverlay.classList.contains("hidden")) return;
       const hit = this.pickCell(e.clientX, e.clientY);
       this.hoverKey = hit ? hit.key : null;
+
+      // Track mouse drag-and-drop repositioning
+      if (this.draggingKey && this.dragStartPx) {
+        const dist = Math.hypot(e.clientX - this.dragStartPx.x, e.clientY - this.dragStartPx.y);
+        if (dist > 10) this.dragMoved = true;
+        this.canvas.style.cursor = this.dragMoved ? "grabbing" : "pointer";
+        return;
+      }
+
       const tile = hit ? this.tileMap.get(hit.key) : null;
       this.canvas.style.cursor = tile && !this.won && !this.gameOver ? "pointer" : "default";
       this.updateInspector(tile || (this.selectedKey ? this.tileMap.get(this.selectedKey) : null));
+    }
+
+    onPointerUp(e) {
+      if (!this.draggingKey) return;
+      const dragKey = this.draggingKey;
+      const moved = this.dragMoved;
+      this.draggingKey = null;
+      this.dragMoved = false;
+      this.dragStartPx = null;
+      this.canvas.style.cursor = "pointer";
+
+      const tile = this.tileMap.get(dragKey);
+      if (!tile) return;
+
+      if (moved) {
+        const hit = this.pickCell(e.clientX, e.clientY);
+        if (hit && hit.key !== dragKey && !this.tileMap.has(hit.key)) {
+          this.moveTileTo(tile, hit.x, hit.y);
+        }
+        return;
+      }
+
+      // Quick click (no drag) keeps existing select / rotate behavior
+      const reverse = e.button === 2 || e.shiftKey;
+      if (isRotatable(tile)) {
+        if (reverse || this.selectedKey === dragKey) {
+          this.rotateTile(tile, reverse);
+        } else {
+          this.selectNode(tile, true);
+        }
+      }
+    }
+
+    moveTileTo(tile, nx, ny) {
+      if (!tile || !isRotatable(tile) || this.won || this.gameOver) return false;
+      if (nx < 0 || ny < 0 || nx >= this.level.cols || ny >= this.level.rows) return false;
+      const newKey = `${nx},${ny}`;
+      if (this.tileMap.has(newKey)) return false;
+
+      const oldKey = `${tile.x},${tile.y}`;
+      this.tileMap.delete(oldKey);
+      tile.x = nx;
+      tile.y = ny;
+      this.tileMap.set(newKey, tile);
+      this.selectedKey = newKey;
+
+      const pos = this.cellCenter(nx, ny);
+      this.spawnSparks(pos.x, pos.y, "#5ef2e4", 10);
+      this.audio.playClick(1.06);
+      this.traceOptics(true);
+      this.updateHUD();
+      this.updateInspector(tile);
+      return true;
+    }
+
+    moveSelectedBy(dx, dy) {
+      if (!this.started || this.won || this.gameOver) return;
+      if (!this.elLevelsOverlay.classList.contains("hidden")) return;
+      const tile = this.selectedKey ? this.tileMap.get(this.selectedKey) : null;
+      if (!tile || !isRotatable(tile)) return;
+      this.moveTileTo(tile, tile.x + dx, tile.y + dy);
     }
 
     getRotatableTiles() {
@@ -838,16 +920,15 @@
 
       const reverse = e.button === 2 || e.shiftKey;
 
-      // Rotatable optical nodes:
-      // - Right-click / Shift+Click: select & rotate counter-clockwise immediately
-      // - Left-click on an unselected node: SELECT cleanly (0 moves spent)
-      // - Left-click on the already-selected node: ROTATE clockwise (+45° / flip)
+      // Rotatable optical nodes: begin drag tracking; release decides click-to-select/rotate vs drag-to-reposition
       if (isRotatable(tile)) {
-        if (reverse || this.selectedKey === hit.key) {
-          this.rotateTile(tile, reverse);
-        } else {
-          this.selectNode(tile, true);
+        if (reverse) {
+          this.rotateTile(tile, true);
+          return;
         }
+        this.draggingKey = hit.key;
+        this.dragMoved = false;
+        this.dragStartPx = { x: e.clientX, y: e.clientY };
         return;
       }
 
