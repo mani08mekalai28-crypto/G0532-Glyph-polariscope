@@ -42,7 +42,7 @@
     // Chamber 3: Mirrors + Waveplate (lossless phase rotation)
     {
       name: "III. Mica Shift",
-      subtitle: "Use the waveplate to twist cyan light around the obsidian pillars.",
+      subtitle: "Use the waveplate to twist cyan light around the sandstone pillars.",
       cols: 6,
       rows: 5,
       par: 3,
@@ -102,7 +102,7 @@
     // Chamber 6: Labyrinth with multiple waveplates & crossed analyzer
     {
       name: "VI. Quarter-Turn Vault",
-      subtitle: "Guide three polarized branches around the inner monoliths.",
+      subtitle: "Guide three polarized branches across the sandstone monoliths.",
       cols: 8,
       rows: 5,
       par: 7,

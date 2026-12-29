@@ -125,17 +125,71 @@
 
     initDust() {
       this.dust = [];
-      for (let i = 0; i < 42; i++) {
+      for (let i = 0; i < 48; i++) {
         this.dust.push({
           x: Math.random(),
           y: Math.random(),
-          r: 0.7 + Math.random() * 1.6,
-          vx: (Math.random() - 0.5) * 0.012,
-          vy: -0.004 - Math.random() * 0.009,
-          a: 0.14 + Math.random() * 0.32,
+          r: 0.8 + Math.random() * 1.9,
+          vx: 0.012 + Math.random() * 0.022,
+          vy: (Math.random() - 0.5) * 0.008,
+          a: 0.16 + Math.random() * 0.34,
           phase: Math.random() * Math.PI * 2,
         });
       }
+    }
+
+    // Deterministic pseudo-random helper so desert ruins stay rock-steady
+    seededRand(seed) {
+      let s = (seed + 1) * 9301 + 49297;
+      return () => {
+        s = (s * 9301 + 49297) % 233280;
+        return s / 233280;
+      };
+    }
+
+    buildDesertRuins(seed) {
+      const rand = this.seededRand(seed * 17 + 5);
+      const monoliths = [];
+      for (let i = 0; i < 12; i++) {
+        monoliths.push({
+          x: 0.04 + (i / 11) * 0.92 + (rand() - 0.5) * 0.05,
+          yBase: 0.34 + rand() * 0.18,
+          w: 0.018 + rand() * 0.028,
+          h: 0.09 + rand() * 0.16,
+          tilt: (rand() - 0.5) * 0.14,
+          broken: rand() > 0.35,
+          slope: (rand() - 0.5) * 0.35,
+          layer: i % 2,
+        });
+      }
+
+      const courtRuins = [];
+      for (let i = 0; i < 10; i++) {
+        const angle = (i / 10) * Math.PI * 2 + (rand() - 0.5) * 0.25;
+        courtRuins.push({
+          angle,
+          distMult: 1.07 + rand() * 0.16,
+          w: 14 + rand() * 24,
+          h: 10 + rand() * 18,
+          rot: (rand() - 0.5) * 0.9,
+          isPillar: rand() > 0.55,
+        });
+      }
+
+      const sunkenSlabs = [];
+      for (let i = 0; i < 9; i++) {
+        const a = rand() * Math.PI * 2;
+        const dist = 0.15 + rand() * 0.65;
+        sunkenSlabs.push({
+          rx: Math.cos(a) * dist,
+          ry: Math.sin(a) * dist,
+          w: 0.1 + rand() * 0.14,
+          h: 0.06 + rand() * 0.1,
+          rot: (rand() - 0.5) * 0.6,
+        });
+      }
+
+      this.ruinLayout = { monoliths, courtRuins, sunkenSlabs };
     }
 
     loadProgress() {
@@ -289,6 +343,7 @@
       this.shockwaves = [];
 
       this.computeLayout();
+      this.buildDesertRuins(idx);
       this.traceOptics(false);
       this.updateHUD();
       this.updateInspector(null);
@@ -806,8 +861,8 @@
         dotColor = COLORS[tile.color].hex;
         text = `Dichroic Filter · Tints white beams ${COLORS[tile.color].label}`;
       } else if (tile.type === "pillar") {
-        dotColor = "#6e7685";
-        text = "Obsidian Pillar · Blocks light rays";
+        dotColor = "#d89f68";
+        text = "Sandstone Pillar · Blocks light rays";
       } else if (tile.type === "receiver") {
         const st = this.receiverStatus.get(`${tile.x},${tile.y}`);
         dotColor = COLORS[tile.color === "any" ? "white" : tile.color].hex;
@@ -868,14 +923,14 @@
         if (this.hintTimer <= 0) this.hintKey = null;
       }
 
-      // Dust motes
+      // Dust motes blowing softly across desert court
       for (let i = 0; i < this.dust.length; i++) {
         const d = this.dust[i];
         d.x += d.vx * dt;
-        d.y += d.vy * dt;
-        if (d.y < -0.02) { d.y = 1.02; d.x = Math.random(); }
-        if (d.x < -0.02) d.x = 1.02;
-        if (d.x > 1.02) d.x = -0.02;
+        d.y += d.vy * dt + Math.sin(this.time * 0.9 + d.phase) * 0.003 * dt;
+        if (d.x > 1.03) { d.x = -0.03; d.y = Math.random(); }
+        if (d.y < -0.03) d.y = 1.03;
+        if (d.y > 1.03) d.y = -0.03;
       }
 
       // Particles
@@ -916,102 +971,330 @@
 
     drawBackdrop(ctx, w, h) {
       const { cx, cy, ringR } = this.board;
+      const ruins = this.ruinLayout || { monoliths: [], courtRuins: [], sunkenSlabs: [] };
 
-      // Subtle astrolabe celestial lines outside ring
       ctx.save();
-      ctx.strokeStyle = "rgba(212, 166, 86, 0.055)";
+
+      // Warm golden-hour desert sky to terracotta floor gradient
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+      skyGrad.addColorStop(0, "#f1c27d");
+      skyGrad.addColorStop(0.28, "#d99250");
+      skyGrad.addColorStop(0.56, "#a65c32");
+      skyGrad.addColorStop(0.82, "#6c3922");
+      skyGrad.addColorStop(1, "#412215");
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h);
+
+      // Low desert sun & soft golden atmospheric haze
+      const sunX = w * 0.78;
+      const sunY = h * 0.22;
+      const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, Math.max(w, h) * 0.52);
+      sunGlow.addColorStop(0, "rgba(255, 245, 210, 0.92)");
+      sunGlow.addColorStop(0.08, "rgba(255, 224, 152, 0.65)");
+      sunGlow.addColorStop(0.26, "rgba(245, 173, 94, 0.28)");
+      sunGlow.addColorStop(1, "rgba(245, 173, 94, 0)");
+      ctx.fillStyle = sunGlow;
+      ctx.fillRect(0, 0, w, h);
+
+      // Subtle sun disc
+      ctx.fillStyle = "rgba(255, 248, 222, 0.85)";
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, Math.min(w, h) * 0.052, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Distant soft sun shafts sweeping diagonally over the ruins
+      ctx.save();
+      ctx.globalAlpha = 0.075;
+      ctx.fillStyle = "#fff1c7";
+      for (let i = 0; i < 4; i++) {
+        const bx = sunX - i * w * 0.14;
+        ctx.beginPath();
+        ctx.moveTo(bx - 30, 0);
+        ctx.lineTo(bx + 70, 0);
+        ctx.lineTo(bx - h * 0.55, h);
+        ctx.lineTo(bx - h * 0.68, h);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+
+      // Helper to draw a weathered desert sandstone monolith
+      const drawDistantMonolith = (m, colorLight, colorShadow, alpha) => {
+        const mx = m.x * w;
+        const my = m.yBase * h;
+        const mw = m.w * w;
+        const mh = m.h * h;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.translate(mx, my);
+        ctx.rotate(m.tilt);
+
+        const topSlope = m.broken ? m.slope * mw : 0;
+        // Shadow body face
+        ctx.fillStyle = colorShadow;
+        ctx.beginPath();
+        ctx.moveTo(-mw * 0.5, 0);
+        ctx.lineTo(-mw * 0.38, -mh + topSlope);
+        ctx.lineTo(mw * 0.38, -mh - topSlope);
+        ctx.lineTo(mw * 0.5, 0);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sunlit right edge (sun is upper-right)
+        ctx.fillStyle = colorLight;
+        ctx.beginPath();
+        ctx.moveTo(mw * 0.06, 0);
+        ctx.lineTo(mw * 0.08, -mh);
+        ctx.lineTo(mw * 0.38, -mh - topSlope);
+        ctx.lineTo(mw * 0.5, 0);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      };
+
+      // Far dune ridge
+      ctx.fillStyle = "#c07740";
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.44);
+      ctx.bezierCurveTo(w * 0.2, h * 0.34, w * 0.38, h * 0.46, w * 0.58, h * 0.37);
+      ctx.bezierCurveTo(w * 0.78, h * 0.29, w * 0.9, h * 0.4, w, h * 0.35);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Far monolith silhouettes peeking over ridge
+      ruins.monoliths.filter((m) => m.layer === 0).forEach((m) => {
+        drawDistantMonolith(m, "#dfa064", "#9a562f", 0.52);
+      });
+
+      // Mid dune wave with sunlit crest
+      const midDune = ctx.createLinearGradient(0, h * 0.42, 0, h * 0.72);
+      midDune.addColorStop(0, "#cc8347");
+      midDune.addColorStop(0.5, "#8f4b28");
+      midDune.addColorStop(1, "#5c2e1b");
+      ctx.fillStyle = midDune;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.52);
+      ctx.bezierCurveTo(w * 0.18, h * 0.46, w * 0.34, h * 0.58, w * 0.54, h * 0.49);
+      ctx.bezierCurveTo(w * 0.74, h * 0.4, w * 0.88, h * 0.54, w, h * 0.47);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Nearer monoliths & ruined desert obelisks
+      ruins.monoliths.filter((m) => m.layer === 1).forEach((m) => {
+        drawDistantMonolith(m, "#d69458", "#6d381e", 0.68);
+      });
+
+      // Ruined sandstone archway silhouette on far left
+      ctx.save();
+      ctx.translate(w * 0.1, h * 0.56);
+      ctx.fillStyle = "rgba(104, 52, 28, 0.58)";
+      ctx.fillRect(-34, -82, 18, 86);
+      ctx.fillRect(16, -68, 18, 72);
+      ctx.fillRect(-40, -88, 66, 14);
+      ctx.fillStyle = "rgba(224, 160, 96, 0.38)";
+      ctx.fillRect(-20, -82, 4, 82);
+      ctx.fillRect(30, -68, 4, 68);
+      ctx.restore();
+
+      // Ruined broken colonnade fragments on right
+      ctx.save();
+      ctx.translate(w * 0.89, h * 0.58);
+      ctx.fillStyle = "rgba(96, 48, 26, 0.62)";
+      ctx.fillRect(-46, -54, 15, 58);
+      ctx.fillRect(-16, -86, 17, 90);
+      ctx.fillRect(18, -38, 16, 42);
+      ctx.fillStyle = "rgba(242, 188, 122, 0.42)";
+      ctx.fillRect(-33, -54, 3, 54);
+      ctx.fillRect(-2, -86, 3, 86);
+      ctx.restore();
+
+      // Foreground warm sand shadow basin
+      const foreDune = ctx.createLinearGradient(0, h * 0.62, 0, h);
+      foreDune.addColorStop(0, "rgba(122, 63, 33, 0.72)");
+      foreDune.addColorStop(0.55, "rgba(74, 36, 21, 0.9)");
+      foreDune.addColorStop(1, "rgba(42, 20, 12, 0.98)");
+      ctx.fillStyle = foreDune;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.69);
+      ctx.bezierCurveTo(w * 0.28, h * 0.6, w * 0.56, h * 0.76, w, h * 0.64);
+      ctx.lineTo(w, h);
+      ctx.lineTo(0, h);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle golden rim highlight along foreground dune crest
+      ctx.strokeStyle = "rgba(247, 204, 134, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(0, h * 0.69);
+      ctx.bezierCurveTo(w * 0.28, h * 0.6, w * 0.56, h * 0.76, w, h * 0.64);
+      ctx.stroke();
+
+      // Faint solar meridian arcs inscribed into the desert haze around the court
+      ctx.strokeStyle = "rgba(247, 216, 148, 0.12)";
       ctx.lineWidth = 1;
-      [1.22, 1.48, 1.8].forEach((mult) => {
+      [1.24, 1.48].forEach((mult) => {
         ctx.beginPath();
         ctx.arc(cx, cy, ringR * mult, 0, Math.PI * 2);
         ctx.stroke();
       });
 
-      // Faint crosshairs
-      ctx.beginPath();
-      ctx.moveTo(0, cy);
-      ctx.lineTo(w, cy);
-      ctx.moveTo(cx, 0);
-      ctx.lineTo(cx, h);
-      ctx.stroke();
-
-      // Floating optical dust
+      // Drifting golden sand wisps
       for (let i = 0; i < this.dust.length; i++) {
         const d = this.dust[i];
-        const flicker = 0.65 + 0.35 * Math.sin(this.time * 1.8 + d.phase);
-        ctx.fillStyle = `rgba(242, 224, 178, ${d.a * flicker})`;
+        const flicker = 0.65 + 0.35 * Math.sin(this.time * 2 + d.phase);
+        ctx.fillStyle = `rgba(255, 224, 166, ${d.a * flicker})`;
         ctx.beginPath();
         ctx.arc(d.x * w, d.y * h, d.r, 0, Math.PI * 2);
         ctx.fill();
       }
+
       ctx.restore();
     }
 
     drawPolariscopeRing(ctx) {
       const { cx, cy, ringR } = this.board;
+      const ruins = this.ruinLayout || { courtRuins: [], sunkenSlabs: [] };
 
       ctx.save();
 
-      // Drop shadow beneath circular housing
-      const shadow = ctx.createRadialGradient(cx, cy + 8, ringR * 0.72, cx, cy + 8, ringR * 1.18);
-      shadow.addColorStop(0, "rgba(0, 0, 0, 0.75)");
-      shadow.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = shadow;
+      // Soft warm shadow beneath the outer sandstone monolith court
+      const outerShadow = ctx.createRadialGradient(cx + 10, cy + 16, ringR * 0.85, cx + 10, cy + 16, ringR * 1.24);
+      outerShadow.addColorStop(0, "rgba(28, 12, 6, 0.75)");
+      outerShadow.addColorStop(1, "rgba(28, 12, 6, 0)");
+      ctx.fillStyle = outerShadow;
       ctx.beginPath();
-      ctx.arc(cx, cy + 8, ringR * 1.18, 0, Math.PI * 2);
+      ctx.arc(cx + 10, cy + 16, ringR * 1.24, 0, Math.PI * 2);
       ctx.fill();
 
-      // Dark obsidian inner chamber lens floor
-      const floorGrad = ctx.createRadialGradient(cx, cy - ringR * 0.15, ringR * 0.08, cx, cy, ringR);
-      floorGrad.addColorStop(0, "#141d2b");
-      floorGrad.addColorStop(0.68, "#0c121b");
-      floorGrad.addColorStop(1, "#06090e");
-      ctx.fillStyle = floorGrad;
+      // Scattered desert ruin blocks & broken stone drums around the court perimeter
+      ruins.courtRuins.forEach((b) => {
+        const bx = cx + Math.cos(b.angle) * ringR * b.distMult;
+        const by = cy + Math.sin(b.angle) * ringR * b.distMult;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(b.rot);
+        // Cast shadow
+        ctx.fillStyle = "rgba(30, 12, 5, 0.5)";
+        ctx.fillRect(-b.w * 0.5 - 4, -b.h * 0.5 + 6, b.w, b.h);
+        if (b.isPillar) {
+          ctx.fillStyle = "#9d6237";
+          ctx.strokeStyle = "#e3b075";
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.arc(0, 0, b.w * 0.42, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "#a86c3e";
+          ctx.strokeStyle = "#e8bc85";
+          ctx.lineWidth = 1;
+          ctx.fillRect(-b.w * 0.5, -b.h * 0.5, b.w, b.h);
+          ctx.strokeRect(-b.w * 0.5, -b.h * 0.5, b.w, b.h);
+        }
+        ctx.restore();
+      });
+
+      // Outer stepped carved sandstone terrace ring
+      const stoneOuter = ctx.createLinearGradient(cx + ringR, cy - ringR, cx - ringR, cy + ringR);
+      stoneOuter.addColorStop(0, "#eac08a");
+      stoneOuter.addColorStop(0.35, "#c58752");
+      stoneOuter.addColorStop(0.7, "#8e5530");
+      stoneOuter.addColorStop(1, "#5c331c");
+
+      ctx.strokeStyle = stoneOuter;
+      ctx.lineWidth = 28;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR + 12, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Masonry joint cracks etched around sandstone terrace
+      ctx.strokeStyle = "rgba(52, 24, 12, 0.45)";
+      ctx.lineWidth = 1.4;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2 + 0.08;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * (ringR - 2), cy + Math.sin(a) * (ringR - 2));
+        ctx.lineTo(cx + Math.cos(a) * (ringR + 26), cy + Math.sin(a) * (ringR + 26));
+        ctx.stroke();
+      }
+
+      // Deep sunken desert canyon / shadow court beneath the transparent bridges
+      const abyssGrad = ctx.createRadialGradient(cx + ringR * 0.14, cy - ringR * 0.16, ringR * 0.06, cx, cy, ringR);
+      abyssGrad.addColorStop(0, "#3a2216");
+      abyssGrad.addColorStop(0.55, "#25140d");
+      abyssGrad.addColorStop(1, "#140a07");
+      ctx.fillStyle = abyssGrad;
       ctx.beginPath();
       ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Subtle birefringent photoelastic rainbow contour rings inside glass
+      // Submerged ancient ruin slabs visible deep beneath the transparent bridges
       ctx.save();
       ctx.beginPath();
-      ctx.arc(cx, cy, ringR - 6, 0, Math.PI * 2);
+      ctx.arc(cx, cy, ringR - 4, 0, Math.PI * 2);
       ctx.clip();
 
+      ruins.sunkenSlabs.forEach((s) => {
+        ctx.save();
+        ctx.translate(cx + s.rx * ringR, cy + s.ry * ringR);
+        ctx.rotate(s.rot);
+        ctx.fillStyle = "rgba(116, 68, 38, 0.24)";
+        ctx.strokeStyle = "rgba(218, 160, 102, 0.12)";
+        ctx.lineWidth = 1;
+        ctx.fillRect(-s.w * ringR * 0.5, -s.h * ringR * 0.5, s.w * ringR, s.h * ringR);
+        ctx.strokeRect(-s.w * ringR * 0.5, -s.h * ringR * 0.5, s.w * ringR, s.h * ringR);
+        ctx.restore();
+      });
+
+      // Soft warm chasm haze + subtle birefringent oasis shimmer rings
       const litRatio = this.tiles.length
         ? Array.from(this.receiverStatus.values()).filter((s) => s.lit).length /
           Math.max(1, this.tiles.filter((t) => t.type === "receiver").length)
         : 0;
-      const fringeAlpha = 0.03 + litRatio * 0.05;
-      const hues = ["rgba(46, 230, 214,", "rgba(255, 183, 3,", "rgba(255, 77, 141,"];
+      const fringeAlpha = 0.035 + litRatio * 0.055;
+      const hues = ["rgba(46, 230, 214,", "rgba(255, 190, 66,", "rgba(255, 92, 147,"];
       for (let i = 0; i < 3; i++) {
-        const rr = ringR * (0.42 + i * 0.22 + Math.sin(this.time * 0.4 + i) * 0.015);
+        const rr = ringR * (0.4 + i * 0.22 + Math.sin(this.time * 0.4 + i) * 0.014);
         ctx.strokeStyle = `${hues[i]}${fringeAlpha})`;
-        ctx.lineWidth = 18;
+        ctx.lineWidth = 16;
         ctx.beginPath();
         ctx.arc(cx, cy, rr, 0, Math.PI * 2);
         ctx.stroke();
       }
       ctx.restore();
 
-      // Outer burnished brass bezel ring
-      const brassGrad = ctx.createLinearGradient(cx - ringR, cy - ringR, cx + ringR, cy + ringR);
-      brassGrad.addColorStop(0, "#f2cf83");
-      brassGrad.addColorStop(0.28, "#c29242");
-      brassGrad.addColorStop(0.55, "#6b4f21");
-      brassGrad.addColorStop(0.8, "#d4a656");
-      brassGrad.addColorStop(1, "#8d682b");
+      // Inner cast shadow lip inside the sunken court edge
+      const lipShadow = ctx.createRadialGradient(cx, cy, ringR * 0.84, cx, cy, ringR);
+      lipShadow.addColorStop(0, "rgba(0,0,0,0)");
+      lipShadow.addColorStop(1, "rgba(10, 4, 2, 0.65)");
+      ctx.fillStyle = lipShadow;
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Inlaid burnished bronze polariscope meridian ring
+      const brassGrad = ctx.createLinearGradient(cx + ringR, cy - ringR, cx - ringR, cy + ringR);
+      brassGrad.addColorStop(0, "#fae0a4");
+      brassGrad.addColorStop(0.32, "#d19847");
+      brassGrad.addColorStop(0.6, "#784c1d");
+      brassGrad.addColorStop(1, "#e2b264");
 
       ctx.strokeStyle = brassGrad;
-      ctx.lineWidth = 14;
+      ctx.lineWidth = 9;
       ctx.beginPath();
-      ctx.arc(cx, cy, ringR + 5, 0, Math.PI * 2);
+      ctx.arc(cx, cy, ringR + 1, 0, Math.PI * 2);
       ctx.stroke();
 
-      // Fine inner gold hairline
-      ctx.strokeStyle = "rgba(242, 207, 131, 0.45)";
-      ctx.lineWidth = 1.5;
+      // Fine gold hairline
+      ctx.strokeStyle = "rgba(255, 224, 158, 0.55)";
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
-      ctx.arc(cx, cy, ringR - 2, 0, Math.PI * 2);
+      ctx.arc(cx, cy, ringR - 4, 0, Math.PI * 2);
       ctx.stroke();
 
       // Vernier degree tick marks
@@ -1019,9 +1302,9 @@
         const rad = (deg * Math.PI) / 180;
         const isMajor = deg % 45 === 0;
         const isMed = deg % 15 === 0;
-        const rInner = ringR - (isMajor ? 14 : isMed ? 9 : 5);
-        const rOuter = ringR - 2;
-        ctx.strokeStyle = isMajor ? "rgba(242, 207, 131, 0.65)" : "rgba(212, 166, 86, 0.28)";
+        const rInner = ringR - (isMajor ? 15 : isMed ? 10 : 6);
+        const rOuter = ringR - 3;
+        ctx.strokeStyle = isMajor ? "rgba(252, 221, 154, 0.72)" : "rgba(224, 174, 102, 0.3)";
         ctx.lineWidth = isMajor ? 1.6 : 1;
         ctx.beginPath();
         ctx.moveTo(cx + Math.cos(rad) * rInner, cy + Math.sin(rad) * rInner);
@@ -1029,67 +1312,152 @@
         ctx.stroke();
       }
 
-      // Cardinal degree numerals on brass bezel
-      ctx.fillStyle = "rgba(242, 207, 131, 0.68)";
+      // Cardinal degree numerals
+      ctx.fillStyle = "rgba(252, 224, 162, 0.78)";
       ctx.font = "600 10px 'Segoe UI', system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";
       [0, 90, 180, 270].forEach((deg) => {
         const rad = (deg * Math.PI) / 180;
-        ctx.fillText(`${deg}°`, cx + Math.cos(rad) * (ringR - 26), cy + Math.sin(rad) * (ringR - 26));
+        ctx.fillText(`${deg}°`, cx + Math.cos(rad) * (ringR - 27), cy + Math.sin(rad) * (ringR - 27));
       });
 
-      // 8 brass rivets on outer rim
+      // 8 sculpted perimeter sandstone court corner pillars with bronze caps
       for (let i = 0; i < 8; i++) {
         const rad = (i * Math.PI) / 4 + Math.PI / 8;
-        const rx = cx + Math.cos(rad) * (ringR + 5);
-        const ry = cy + Math.sin(rad) * (ringR + 5);
-        const rg = ctx.createRadialGradient(rx - 1.5, ry - 1.5, 0.5, rx, ry, 4.2);
-        rg.addColorStop(0, "#fff0c4");
-        rg.addColorStop(0.6, "#c29242");
-        rg.addColorStop(1, "#4e3916");
-        ctx.fillStyle = rg;
+        const px = cx + Math.cos(rad) * (ringR + 14);
+        const py = cy + Math.sin(rad) * (ringR + 14);
+        // Long shadow onto terrace
+        ctx.fillStyle = "rgba(26, 10, 4, 0.45)";
         ctx.beginPath();
-        ctx.arc(rx, ry, 3.8, 0, Math.PI * 2);
+        ctx.arc(px - 4, py + 6, 9, 0, Math.PI * 2);
         ctx.fill();
+        // Sandstone post cap
+        const pg = ctx.createRadialGradient(px + 2, py - 2, 1, px, py, 9);
+        pg.addColorStop(0, "#fae0ae");
+        pg.addColorStop(0.65, "#b97c46");
+        pg.addColorStop(1, "#5c331a");
+        ctx.fillStyle = pg;
+        ctx.strokeStyle = "#f2c97d";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(px, py, 8.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       }
 
       ctx.restore();
     }
 
+    // Transparent crystalline sky-bridges spanning the sunken monolith court
     drawGridSockets(ctx) {
       const { cols, rows, cell, ox, oy } = this.board;
+      const deckW = cell * 0.42;
+      const halfDeck = deckW * 0.5;
+      const shX = -cell * 0.12;
+      const shY = cell * 0.18;
+
       ctx.save();
 
-      // Subtle guide lines
-      ctx.strokeStyle = "rgba(212, 166, 86, 0.08)";
-      ctx.lineWidth = 1;
-      for (let x = 0; x <= cols; x++) {
-        const px = ox + x * cell;
-        ctx.beginPath();
-        ctx.moveTo(px, oy);
-        ctx.lineTo(px, oy + rows * cell);
-        ctx.stroke();
+      // 1) Cast shadows of transparent bridges drifting on the canyon floor below
+      ctx.fillStyle = "rgba(10, 4, 2, 0.34)";
+      for (let y = 0; y < rows; y++) {
+        const cy = oy + (y + 0.5) * cell;
+        ctx.fillRect(ox + shX, cy - halfDeck + shY, cols * cell, deckW);
       }
-      for (let y = 0; y <= rows; y++) {
-        const py = oy + y * cell;
+      for (let x = 0; x < cols; x++) {
+        const cx = ox + (x + 0.5) * cell;
+        ctx.fillRect(cx - halfDeck + shX, oy + shY, deckW, rows * cell);
+      }
+
+      // 2) Horizontal transparent glass bridge spans
+      for (let y = 0; y < rows; y++) {
+        const cy = oy + (y + 0.5) * cell;
+        const g = ctx.createLinearGradient(0, cy - halfDeck, 0, cy + halfDeck);
+        g.addColorStop(0, "rgba(255, 236, 198, 0.16)");
+        g.addColorStop(0.5, "rgba(170, 232, 228, 0.08)");
+        g.addColorStop(1, "rgba(255, 212, 146, 0.12)");
+        ctx.fillStyle = g;
+        ctx.fillRect(ox + cell * 0.08, cy - halfDeck, cols * cell - cell * 0.16, deckW);
+
+        // Bronze bridge side rails
+        ctx.strokeStyle = "rgba(235, 190, 115, 0.34)";
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.moveTo(ox, py);
-        ctx.lineTo(ox + cols * cell, py);
+        ctx.moveTo(ox + cell * 0.08, cy - halfDeck);
+        ctx.lineTo(ox + cols * cell - cell * 0.08, cy - halfDeck);
+        ctx.moveTo(ox + cell * 0.08, cy + halfDeck);
+        ctx.lineTo(ox + cols * cell - cell * 0.08, cy + halfDeck);
+        ctx.stroke();
+
+        // Frosted diagonal glass sheen stripes
+        ctx.strokeStyle = "rgba(255, 248, 228, 0.1)";
+        ctx.lineWidth = 4;
+        for (let x = 0; x < cols; x++) {
+          const sx = ox + (x + 0.5) * cell;
+          ctx.beginPath();
+          ctx.moveTo(sx - cell * 0.18, cy + halfDeck - 2);
+          ctx.lineTo(sx - cell * 0.04, cy - halfDeck + 2);
+          ctx.stroke();
+        }
+      }
+
+      // 3) Vertical transparent glass bridge spans
+      for (let x = 0; x < cols; x++) {
+        const cx = ox + (x + 0.5) * cell;
+        const g = ctx.createLinearGradient(cx - halfDeck, 0, cx + halfDeck, 0);
+        g.addColorStop(0, "rgba(255, 236, 198, 0.15)");
+        g.addColorStop(0.5, "rgba(170, 232, 228, 0.07)");
+        g.addColorStop(1, "rgba(255, 212, 146, 0.11)");
+        ctx.fillStyle = g;
+        ctx.fillRect(cx - halfDeck, oy + cell * 0.08, deckW, rows * cell - cell * 0.16);
+
+        // Bronze side rails
+        ctx.strokeStyle = "rgba(235, 190, 115, 0.34)";
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(cx - halfDeck, oy + cell * 0.08);
+        ctx.lineTo(cx - halfDeck, oy + rows * cell - cell * 0.08);
+        ctx.moveTo(cx + halfDeck, oy + cell * 0.08);
+        ctx.lineTo(cx + halfDeck, oy + rows * cell - cell * 0.08);
         ctx.stroke();
       }
 
-      // Recessed optical mount sockets
+      // 4) Carved sandstone pedestals under occupied tiles & glass junction rings at empty cells
       for (let y = 0; y < rows; y++) {
         for (let x = 0; x < cols; x++) {
           const p = this.cellCenter(x, y);
-          ctx.fillStyle = "rgba(8, 12, 18, 0.45)";
-          ctx.strokeStyle = "rgba(212, 166, 86, 0.14)";
-          ctx.lineWidth = 1;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, cell * 0.08, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
+          const hasTile = this.tileMap.has(`${x},${y}`);
+          if (hasTile) {
+            const ps = cell * 0.68;
+            // Subtle pedestal drop shadow into chasm
+            ctx.fillStyle = "rgba(12, 5, 2, 0.45)";
+            ctx.beginPath();
+            ctx.roundRect(p.x - ps * 0.5 - 3, p.y - ps * 0.5 + 5, ps, ps, 8);
+            ctx.fill();
+
+            // Sunlit carved sandstone plinth
+            const pg = ctx.createLinearGradient(p.x + ps * 0.5, p.y - ps * 0.5, p.x - ps * 0.5, p.y + ps * 0.5);
+            pg.addColorStop(0, "rgba(218, 165, 108, 0.58)");
+            pg.addColorStop(0.55, "rgba(128, 76, 44, 0.52)");
+            pg.addColorStop(1, "rgba(68, 36, 20, 0.65)");
+            ctx.fillStyle = pg;
+            ctx.strokeStyle = "rgba(245, 204, 138, 0.48)";
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            ctx.roundRect(p.x - ps * 0.5, p.y - ps * 0.5, ps, ps, 8);
+            ctx.fill();
+            ctx.stroke();
+          } else {
+            // Transparent bridge intersection ring revealing depth beneath
+            ctx.fillStyle = "rgba(255, 240, 208, 0.07)";
+            ctx.strokeStyle = "rgba(235, 190, 115, 0.28)";
+            ctx.lineWidth = 1.2;
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, cell * 0.11, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+          }
         }
       }
 
@@ -1275,37 +1643,70 @@
     drawPillar(ctx, x, y, r) {
       ctx.save();
       ctx.translate(x, y);
-      const sides = 6;
-      ctx.beginPath();
-      for (let i = 0; i < sides; i++) {
-        const a = (i * Math.PI * 2) / sides - Math.PI / 6;
-        const px = Math.cos(a) * r * 0.92;
-        const py = Math.sin(a) * r * 0.92;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
 
-      const grad = ctx.createLinearGradient(-r, -r, r, r);
-      grad.addColorStop(0, "#2f3542");
-      grad.addColorStop(0.55, "#151922");
-      grad.addColorStop(1, "#0b0d12");
-      ctx.fillStyle = grad;
+      // Long warm desert cast shadow toward bottom-left (sun upper-right)
+      ctx.fillStyle = "rgba(24, 9, 4, 0.56)";
+      ctx.beginPath();
+      ctx.moveTo(-r * 0.85, -r * 0.55);
+      ctx.lineTo(-r * 1.45, r * 0.65);
+      ctx.lineTo(-r * 0.25, r * 1.42);
+      ctx.lineTo(r * 0.85, r * 0.72);
+      ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = "rgba(180, 190, 210, 0.25)";
-      ctx.lineWidth = 1.6;
+
+      // Stepped carved sandstone monolith plinth (2.5D side base)
+      const baseGrad = ctx.createLinearGradient(r, -r, -r, r);
+      baseGrad.addColorStop(0, "#d99d66");
+      baseGrad.addColorStop(0.5, "#9c5e34");
+      baseGrad.addColorStop(1, "#5c321b");
+      ctx.fillStyle = baseGrad;
+      ctx.strokeStyle = "#f0c88c";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.88, -r * 0.88, r * 1.76, r * 1.76, 6);
+      ctx.fill();
       ctx.stroke();
 
-      // Inner carved diamond
-      ctx.beginPath();
-      ctx.moveTo(0, -r * 0.42);
-      ctx.lineTo(r * 0.34, 0);
-      ctx.lineTo(0, r * 0.42);
-      ctx.lineTo(-r * 0.34, 0);
-      ctx.closePath();
-      ctx.strokeStyle = "rgba(212, 166, 86, 0.2)";
+      // Raised sunlit sandstone cap stone (shifted slightly toward upper-right sun)
+      const capGrad = ctx.createLinearGradient(r * 0.7, -r * 0.7, -r * 0.7, r * 0.7);
+      capGrad.addColorStop(0, "#f2c88e");
+      capGrad.addColorStop(0.55, "#c5824a");
+      capGrad.addColorStop(1, "#844b27");
+      ctx.fillStyle = capGrad;
+      ctx.strokeStyle = "#fae0b0";
       ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.roundRect(-r * 0.66, -r * 0.74, r * 1.38, r * 1.38, 4);
+      ctx.fill();
       ctx.stroke();
+
+      // Subtle sedimentary sandstone strata lines
+      ctx.strokeStyle = "rgba(104, 52, 24, 0.34)";
+      ctx.lineWidth = 1;
+      [-0.36, -0.08, 0.24].forEach((off) => {
+        ctx.beginPath();
+        ctx.moveTo(-r * 0.56, r * off);
+        ctx.lineTo(r * 0.62, r * (off - 0.04));
+        ctx.stroke();
+      });
+
+      // Carved ancient stepped glyph emblem on top cap
+      ctx.strokeStyle = "rgba(84, 42, 18, 0.55)";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(0.04 * r, -r * 0.42);
+      ctx.lineTo(r * 0.38, -0.05 * r);
+      ctx.lineTo(0.04 * r, r * 0.32);
+      ctx.lineTo(-r * 0.3, -0.05 * r);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 232, 186, 0.42)";
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.arc(0.04 * r, -0.05 * r, r * 0.14, 0, Math.PI * 2);
+      ctx.stroke();
+
       ctx.restore();
     }
 
@@ -1382,9 +1783,9 @@
       ctx.save();
       ctx.translate(x, y);
 
-      // Subtle circular mount socket
-      ctx.fillStyle = "rgba(18, 24, 34, 0.8)";
-      ctx.strokeStyle = tile.fixed ? "rgba(140, 148, 162, 0.45)" : "rgba(212, 166, 86, 0.5)";
+      // Subtle sandstone & bronze mount socket
+      ctx.fillStyle = "rgba(60, 32, 19, 0.82)";
+      ctx.strokeStyle = tile.fixed ? "rgba(186, 162, 134, 0.55)" : "rgba(242, 198, 122, 0.62)";
       ctx.lineWidth = 1.8;
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
@@ -1455,8 +1856,8 @@
       ctx.save();
       ctx.translate(x, y);
 
-      // Brass dial ring
-      ctx.fillStyle = "rgba(12, 16, 23, 0.88)";
+      // Warm bronze & quartz dial ring
+      ctx.fillStyle = "rgba(44, 24, 15, 0.88)";
       const ringGrad = ctx.createLinearGradient(-r, -r, r, r);
       ringGrad.addColorStop(0, tile.fixed ? "#9aa3b2" : "#f2cf83");
       ringGrad.addColorStop(0.5, tile.fixed ? "#5d6573" : "#b88735");
@@ -1659,8 +2060,8 @@
         ctx.restore();
       }
 
-      // Quartz disc body
-      ctx.fillStyle = lit ? pal.glow + "38" : "rgba(12, 16, 24, 0.9)";
+      // Carved sandstone & quartz disc body
+      ctx.fillStyle = lit ? pal.glow + "42" : "rgba(48, 26, 16, 0.9)";
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.94, 0, Math.PI * 2);
       ctx.fill();
@@ -1814,10 +2215,11 @@
       ctx.arc(cx, cy, ringR - 2, 0, Math.PI * 2);
       ctx.clip();
 
-      const sheen = ctx.createLinearGradient(cx - ringR, cy - ringR, cx + ringR * 0.25, cy + ringR * 0.25);
-      sheen.addColorStop(0, "rgba(255, 255, 255, 0.055)");
-      sheen.addColorStop(0.32, "rgba(255, 255, 255, 0.015)");
-      sheen.addColorStop(0.38, "rgba(255, 255, 255, 0)");
+      // Warm sunlight glass sheen sweeping from upper-right desert sun
+      const sheen = ctx.createLinearGradient(cx + ringR, cy - ringR, cx - ringR * 0.25, cy + ringR * 0.25);
+      sheen.addColorStop(0, "rgba(255, 240, 200, 0.08)");
+      sheen.addColorStop(0.34, "rgba(255, 224, 166, 0.02)");
+      sheen.addColorStop(0.42, "rgba(255, 224, 166, 0)");
       ctx.fillStyle = sheen;
       ctx.beginPath();
       ctx.arc(cx, cy, ringR, 0, Math.PI * 2);

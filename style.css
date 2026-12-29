@@ -1,17 +1,20 @@
 :root {
-  --bg-deep: #070a0f;
-  --bg-mid: #0d131d;
-  --brass: #d4a656;
-  --brass-bright: #f2cf83;
-  --brass-dim: #7b5d2b;
-  --ink: #f3ecdd;
-  --ink-muted: #a69c87;
-  --panel: rgba(12, 16, 24, 0.84);
-  --border: rgba(212, 166, 86, 0.28);
-  --amber: #ffb703;
+  --bg-deep: #432418;
+  --bg-mid: #7a4227;
+  --sand-light: #f0c98e;
+  --sand-mid: #d3965b;
+  --sand-dark: #8a502f;
+  --brass: #d9a04e;
+  --brass-bright: #f7d894;
+  --brass-dim: #8c5a26;
+  --ink: #fbf2e1;
+  --ink-muted: #e0c39b;
+  --panel: rgba(56, 30, 19, 0.84);
+  --border: rgba(242, 198, 125, 0.36);
+  --amber: #ffbe26;
   --cyan: #2ee6d6;
-  --magenta: #ff4d8d;
-  --white: #f7f2e7;
+  --magenta: #ff5c93;
+  --white: #fff8ea;
 }
 
 * {
@@ -25,7 +28,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: radial-gradient(circle at 50% 42%, #151c28 0%, #0a0f17 58%, #05070b 100%);
+  background: linear-gradient(180deg, #e7b272 0%, #c87e45 36%, #8d4b2b 70%, #4b281a 100%);
   color: var(--ink);
   font-family: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   -webkit-font-smoothing: antialiased;
@@ -46,9 +49,9 @@ body {
   justify-content: space-between;
   gap: 16px;
   padding: 12px 22px;
-  background: linear-gradient(180deg, rgba(10, 14, 21, 0.92), rgba(10, 14, 21, 0.55));
-  border-bottom: 1px solid rgba(212, 166, 86, 0.18);
-  backdrop-filter: blur(8px);
+  background: linear-gradient(180deg, rgba(58, 30, 18, 0.88), rgba(74, 38, 22, 0.54));
+  border-bottom: 1px solid rgba(247, 216, 148, 0.28);
+  backdrop-filter: blur(10px);
   z-index: 20;
   flex-shrink: 0;
 }
@@ -86,8 +89,8 @@ body {
   gap: 8px;
   padding: 6px 12px;
   border-radius: 999px;
-  background: rgba(20, 27, 38, 0.72);
-  border: 1px solid rgba(212, 166, 86, 0.22);
+  background: rgba(62, 33, 20, 0.68);
+  border: 1px solid rgba(247, 216, 148, 0.28);
   font-size: 0.78rem;
 }
 
@@ -115,8 +118,8 @@ body {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 1px solid rgba(212, 166, 86, 0.28);
-  background: rgba(22, 29, 41, 0.76);
+  border: 1px solid rgba(247, 216, 148, 0.34);
+  background: rgba(64, 34, 21, 0.72);
   color: var(--ink);
   cursor: pointer;
   transition: transform 0.14s ease, border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
@@ -125,7 +128,7 @@ body {
 .icon-btn:hover {
   border-color: var(--brass-bright);
   color: var(--brass-bright);
-  background: rgba(38, 46, 61, 0.9);
+  background: rgba(98, 53, 31, 0.88);
   transform: translateY(-1px);
 }
 
@@ -172,16 +175,16 @@ body {
 
 .chamber-name {
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 1.05rem;
+  font-size: 1.08rem;
   letter-spacing: 0.14em;
-  color: var(--brass-bright);
-  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+  color: #fff3d6;
+  text-shadow: 0 2px 10px rgba(48, 22, 10, 0.85);
 }
 
 .chamber-sub {
-  font-size: 0.8rem;
-  color: rgba(243, 236, 221, 0.76);
-  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
+  font-size: 0.82rem;
+  color: rgba(255, 240, 212, 0.9);
+  text-shadow: 0 1px 8px rgba(48, 22, 10, 0.88);
 }
 
 /* Bottom Inspector Pill */
@@ -195,8 +198,8 @@ body {
   gap: 9px;
   padding: 8px 18px;
   border-radius: 999px;
-  background: rgba(10, 14, 21, 0.78);
-  border: 1px solid rgba(212, 166, 86, 0.24);
+  background: rgba(54, 28, 17, 0.8);
+  border: 1px solid rgba(247, 216, 148, 0.32);
   backdrop-filter: blur(8px);
   font-size: 0.8rem;
   color: var(--ink);
@@ -225,7 +228,7 @@ body {
   inset: 0;
   display: grid;
   place-items: center;
-  background: rgba(5, 8, 13, 0.56);
+  background: rgba(45, 22, 12, 0.42);
   backdrop-filter: blur(6px);
   z-index: 30;
   padding: 20px;
@@ -241,11 +244,11 @@ body {
   width: min(92vw, 440px);
   padding: 34px 30px 28px;
   border-radius: 20px;
-  background: linear-gradient(165deg, rgba(20, 26, 37, 0.92), rgba(9, 13, 20, 0.95));
-  border: 1px solid rgba(212, 166, 86, 0.42);
+  background: linear-gradient(165deg, rgba(74, 41, 26, 0.94), rgba(44, 22, 13, 0.96));
+  border: 1px solid rgba(247, 216, 148, 0.48);
   box-shadow:
-    0 24px 64px rgba(0, 0, 0, 0.72),
-    inset 0 1px 0 rgba(242, 207, 131, 0.24);
+    0 24px 64px rgba(28, 12, 6, 0.65),
+    inset 0 1px 0 rgba(255, 232, 185, 0.28);
   text-align: center;
 }
 
@@ -337,8 +340,8 @@ body {
 .secondary-btn {
   padding: 12px 22px;
   border-radius: 999px;
-  border: 1px solid rgba(212, 166, 86, 0.36);
-  background: rgba(25, 33, 47, 0.72);
+  border: 1px solid rgba(247, 216, 148, 0.4);
+  background: rgba(70, 38, 24, 0.74);
   color: var(--ink);
   font-weight: 600;
   font-size: 0.85rem;
@@ -351,7 +354,7 @@ body {
 .secondary-btn:hover {
   border-color: var(--brass-bright);
   color: var(--brass-bright);
-  background: rgba(36, 46, 63, 0.9);
+  background: rgba(102, 57, 34, 0.9);
 }
 
 .mini-legend {
@@ -434,8 +437,8 @@ body {
   gap: 6px;
   padding: 14px 8px;
   border-radius: 12px;
-  border: 1px solid rgba(212, 166, 86, 0.24);
-  background: rgba(19, 26, 38, 0.72);
+  border: 1px solid rgba(247, 216, 148, 0.28);
+  background: rgba(62, 34, 21, 0.78);
   color: var(--ink);
   cursor: pointer;
   transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
@@ -443,7 +446,7 @@ body {
 
 .level-tile:hover {
   border-color: var(--brass-bright);
-  background: rgba(34, 44, 62, 0.88);
+  background: rgba(96, 54, 32, 0.9);
   transform: translateY(-2px);
 }
 
