@@ -4,6 +4,9 @@
     constructor() {
       this.ctx = null;
       this.muted = false;
+      this.musicTimer = null;
+      this.musicDrone = null;
+      this.musicGain = null;
       try {
         const saved = localStorage.getItem("glyph-polariscope-muted");
         if (saved === "1") this.muted = true;
@@ -28,11 +31,101 @@
       try {
         localStorage.setItem("glyph-polariscope-muted", this.muted ? "1" : "0");
       } catch (_) {}
-      if (!this.muted) {
+      if (this.muted) {
+        this.stopMusic();
+      } else {
         this.ensureContext();
+        this.startMusic();
         this.playClick(0.6);
       }
       return this.muted;
+    }
+
+    // Subtle atmospheric desert ambient background music (Web Audio drone + shimmering chimes)
+    startMusic() {
+      if (this.muted || this.musicTimer) return;
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+
+      const droneGain = ctx.createGain();
+      droneGain.gain.setValueAtTime(0.0001, ctx.currentTime);
+      droneGain.gain.linearRampToValueAtTime(0.022, ctx.currentTime + 1.8);
+      droneGain.connect(ctx.destination);
+
+      const d1 = ctx.createOscillator();
+      const d2 = ctx.createOscillator();
+      d1.type = "sine";
+      d2.type = "triangle";
+      d1.frequency.setValueAtTime(110, ctx.currentTime);     // A2
+      d2.frequency.setValueAtTime(164.81, ctx.currentTime);  // E3
+      const lpf = ctx.createBiquadFilter();
+      lpf.type = "lowpass";
+      lpf.frequency.setValueAtTime(340, ctx.currentTime);
+
+      d1.connect(lpf);
+      d2.connect(lpf);
+      lpf.connect(droneGain);
+      d1.start();
+      d2.start();
+      this.musicDrone = [d1, d2];
+      this.musicGain = droneGain;
+
+      // Gentle desert pentatonic chime loop
+      const scale = [220, 261.63, 293.66, 329.63, 392.0, 440, 523.25];
+      let step = 0;
+      this.musicTimer = setInterval(() => {
+        if (this.muted || !this.ctx || this.ctx.state !== "running") return;
+        const t = this.ctx.currentTime;
+        const freq = scale[(step * 3 + Math.floor(Math.random() * 2)) % scale.length];
+        step++;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.02, t + 0.18);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 2.4);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + 2.5);
+      }, 2600);
+    }
+
+    stopMusic() {
+      if (this.musicTimer) {
+        clearInterval(this.musicTimer);
+        this.musicTimer = null;
+      }
+      if (this.musicDrone) {
+        this.musicDrone.forEach((o) => { try { o.stop(); } catch (_) {} });
+        this.musicDrone = null;
+      }
+      if (this.musicGain) {
+        try { this.musicGain.disconnect(); } catch (_) {}
+        this.musicGain = null;
+      }
+    }
+
+    // Luminous crystalline chord played when bridge stress lines activate
+    playStressActivate() {
+      const ctx = this.ensureContext();
+      if (!ctx) return;
+      const now = ctx.currentTime;
+      [440, 554.37, 659.25, 880].forEach((freq, i) => {
+        const t = now + i * 0.04;
+        const osc = ctx.createOscillator();
+        const g = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.05, t + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.9);
+        osc.connect(g);
+        g.connect(ctx.destination);
+        osc.start(t);
+        osc.stop(t + 0.95);
+      });
     }
 
     // Crisp mechanical brass dial click + subtle glass resonance

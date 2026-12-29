@@ -310,6 +310,7 @@
 
       const startPlay = () => {
         this.audio.ensureContext();
+        this.audio.startMusic();
         this.audio.playClick(1.1);
         this.loadLevel(0, false, true); // transitions to GAME_STATE.LEVEL_1
       };
@@ -1230,6 +1231,7 @@
           color: "#f2cf83",
           life: 1.15,
         });
+        this.audio.playStressActivate();
         this.audio.playVictory();
 
         this.winDelayTimer = setTimeout(() => {
