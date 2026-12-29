@@ -64,10 +64,18 @@
     <main class="stage-wrap">
       <canvas id="polariscope-canvas"></canvas>
 
-      <!-- Floating Chamber Title & Hint Toast -->
+      <!-- Floating Chamber Title & Two-Node Readout -->
       <div class="chamber-caption" id="chamber-caption">
         <span class="chamber-name" id="chamber-name">I. First Light</span>
-        <span class="chamber-sub" id="chamber-sub">Align the mirror and polarizer to awaken the glyph.</span>
+        <span class="chamber-sub" id="chamber-sub">Align Polarizer (P) and Analyzer (A) across the transparent bridge to 45°.</span>
+        <div class="polariscope-readout hidden" id="polariscope-readout" aria-live="polite">
+          <span class="ro-node ro-p" id="ro-p">P: 0°</span>
+          <span class="ro-bridge">══ BRIDGE ══</span>
+          <span class="ro-node ro-a" id="ro-a">A: 135°</span>
+          <span class="ro-sep">·</span>
+          <span class="ro-metric" id="ro-delta">Δθ 45°</span>
+          <span class="ro-trans" id="ro-trans">50%</span>
+        </div>
       </div>
 
       <!-- Single-Screen Bottom Dock: Inspector + Always-Visible Player Controls -->

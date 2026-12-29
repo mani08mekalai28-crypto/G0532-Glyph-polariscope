@@ -240,6 +240,11 @@
       this.elNextLevelBtn = document.getElementById("btn-next-level");
       this.elCaption = document.getElementById("chamber-caption");
       this.elBottomDock = document.getElementById("bottom-dock");
+      this.elReadout = document.getElementById("polariscope-readout");
+      this.elRoP = document.getElementById("ro-p");
+      this.elRoA = document.getElementById("ro-a");
+      this.elRoDelta = document.getElementById("ro-delta");
+      this.elRoTrans = document.getElementById("ro-trans");
 
       this.elTitleOverlay = document.getElementById("title-overlay");
       this.elInstructionsOverlay = document.getElementById("instructions-overlay");
@@ -1016,6 +1021,29 @@
       this.elUndoBtn.disabled = this.history.length === 0 || this.won || this.gameOver;
       if (this.elPrevLevelBtn) this.elPrevLevelBtn.disabled = this.currentLevelIdx <= 0;
       if (this.elNextLevelBtn) this.elNextLevelBtn.disabled = this.currentLevelIdx >= this.levels.length - 1;
+      this.updateTwoNodeReadout();
+    }
+
+    // Live Malus's Law telemetry for Two-Node Polariscope (Polarizer P -> Transparent Bridge -> Analyzer A)
+    updateTwoNodeReadout() {
+      if (!this.elReadout) return;
+      const pNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "polarizer");
+      const aNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "analyzer");
+      if (!pNode || !aNode) {
+        this.elReadout.classList.add("hidden");
+        return;
+      }
+      this.elReadout.classList.remove("hidden");
+      const delta = angleDiff180(pNode.angle, aNode.angle);
+      const transPct = Math.round(Math.pow(Math.cos((delta * Math.PI) / 180), 2) * 100);
+
+      this.elRoP.textContent = `P: ${pNode.angle}°`;
+      this.elRoA.textContent = `A: ${aNode.angle}°`;
+      this.elRoDelta.textContent = `Δθ ${delta}°`;
+      this.elRoTrans.textContent = transPct === 0 ? "0% BLOCKED" : `${transPct}%`;
+      this.elRoTrans.classList.toggle("trans-full", transPct === 100);
+      this.elRoTrans.classList.toggle("trans-half", transPct > 0 && transPct < 100);
+      this.elRoTrans.classList.toggle("trans-blocked", transPct === 0);
     }
 
     updateInspector(tile) {
@@ -1032,7 +1060,8 @@
 
       if (tile.type === "emitter") {
         dotColor = COLORS[tile.color].hex;
-        text = `Emitter · ${COLORS[tile.color].label} · ${POL_LABELS[tile.pol]}`;
+        const srcLabel = tile.role === "source" ? "Light Source" : "Emitter";
+        text = `${srcLabel} · ${COLORS[tile.color].label} · ${POL_LABELS[tile.pol]}`;
       } else if (tile.type === "mirror") {
         dotColor = "#cfe6f5";
         text = `Mirror${lockTag} · ${tile.state === 0 ? "Slash (/)" : "Backslash (\\)"}${tile.fixed ? "" : " · Click to flip"}`;
@@ -1040,8 +1069,15 @@
         dotColor = "#ff8fb8";
         text = `Beam Splitter${lockTag} · ${tile.state === 0 ? "Slash (/)" : "Backslash (\\)"}${tile.fixed ? "" : " · Transmits & reflects"}`;
       } else if (tile.type === "polarizer") {
-        dotColor = "#f2cf83";
-        text = `Polarizer Slit${lockTag} · ${tile.angle}°${tile.fixed ? "" : " · Click +45° / Right-click -45°"}`;
+        const isAnalyzer = tile.role === "analyzer";
+        const isPolNode = tile.role === "polarizer";
+        dotColor = isAnalyzer ? "#5ef2e4" : "#f2cf83";
+        const nodeLabel = isAnalyzer
+          ? "Node 2 · Analyzer (A)"
+          : isPolNode
+          ? "Node 1 · Polarizer (P)"
+          : "Polarizer Slit";
+        text = `${nodeLabel}${lockTag} · ${tile.angle}°${tile.fixed ? "" : " · Click +45° / Right-click -45°"}`;
       } else if (tile.type === "waveplate") {
         dotColor = "#2ee6d6";
         text = `Mica Waveplate${lockTag} · ${tile.state === 0 ? "+45° CW (↻)" : "-45° CCW (↺)"}${tile.fixed ? "" : " · Click to toggle"}`;
@@ -1149,9 +1185,11 @@
       this.drawBackdrop(ctx, viewW, viewH);
       this.drawPolariscopeRing(ctx);
       this.drawGridSockets(ctx);
+      this.drawTwoNodeBridgeChamber(ctx);
       this.drawBeams(ctx);
       this.drawBlockedEffects(ctx);
       this.drawTiles(ctx);
+      this.drawTwoNodeLabels(ctx);
       this.drawShockwaves(ctx);
       this.drawParticles(ctx);
       this.drawGlassSheen(ctx);
@@ -2040,16 +2078,127 @@
       if (tile.fixed) this.drawFixedClamps(ctx, x, y, r);
     }
 
+    // Highlighted photoelastic birefringent transparent bridge between Polarizer (P) and Analyzer (A)
+    drawTwoNodeBridgeChamber(ctx) {
+      const span = this.level && this.level.bridgeSpan;
+      if (!span) return;
+      const pNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "polarizer");
+      const aNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "analyzer");
+      if (!pNode || !aNode) return;
+
+      const left = this.cellCenter(span.x1, span.y);
+      const right = this.cellCenter(span.x2, span.y);
+      const cell = this.board.cell;
+      const bridgeH = cell * 0.56;
+      const delta = angleDiff180(pNode.angle, aNode.angle);
+      const trans = Math.pow(Math.cos((delta * Math.PI) / 180), 2); // Malus's law 0..1
+
+      ctx.save();
+      // Outer soft crystalline bridge glow
+      const xStart = left.x + cell * 0.16;
+      const xEnd = right.x - cell * 0.16;
+      const w = Math.max(10, xEnd - xStart);
+
+      const deckGrad = ctx.createLinearGradient(xStart, left.y - bridgeH * 0.5, xEnd, left.y + bridgeH * 0.5);
+      deckGrad.addColorStop(0, `rgba(247, 216, 148, ${0.14 + trans * 0.14})`);
+      deckGrad.addColorStop(0.5, `rgba(94, 242, 228, ${0.12 + trans * 0.18})`);
+      deckGrad.addColorStop(1, `rgba(255, 190, 66, ${0.14 + trans * 0.14})`);
+
+      ctx.fillStyle = deckGrad;
+      ctx.strokeStyle = trans > 0.8 ? "rgba(255, 224, 130, 0.72)" : trans > 0.2 ? "rgba(94, 242, 228, 0.55)" : "rgba(255, 120, 108, 0.45)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(xStart, left.y - bridgeH * 0.5, w, bridgeH, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Animated birefringent photoelastic stress interference fringes inside the transparent bridge
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(xStart + 2, left.y - bridgeH * 0.5 + 2, w - 4, bridgeH - 4, 6);
+      ctx.clip();
+
+      const fringeColors = ["rgba(255, 190, 38,", "rgba(46, 230, 214,", "rgba(255, 92, 147,"];
+      for (let i = 0; i < 6; i++) {
+        const phase = (this.time * 0.35 + i / 6) % 1;
+        const fx = xStart + phase * w;
+        const alpha = (0.08 + trans * 0.14) * Math.sin(phase * Math.PI);
+        ctx.strokeStyle = `${fringeColors[i % 3]}${alpha.toFixed(3)})`;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(fx - 10, left.y - bridgeH * 0.6);
+        ctx.quadraticCurveTo(fx + 8, left.y, fx - 10, left.y + bridgeH * 0.6);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.restore();
+    }
+
+    // Crisp engraved callouts under the two-node polariscope chain
+    drawTwoNodeLabels(ctx) {
+      if (!this.level || !this.level.showSystemLabels) return;
+      const cell = this.board.cell;
+      const yOffset = cell * 0.57;
+
+      const drawTag = (gx, gy, text, color) => {
+        const p = this.cellCenter(gx, gy);
+        ctx.save();
+        ctx.font = `700 ${Math.max(8, Math.min(10, cell * 0.125))}px 'Segoe UI', system-ui, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        const tw = ctx.measureText(text).width + 10;
+        ctx.fillStyle = "rgba(38, 19, 11, 0.82)";
+        ctx.strokeStyle = color + "88";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.roundRect(p.x - tw * 0.5, p.y + yOffset - 8, tw, 15, 7);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = color;
+        ctx.fillText(text, p.x, p.y + yOffset);
+        ctx.restore();
+      };
+
+      this.tiles.forEach((t) => {
+        if (t.role === "source") drawTag(t.x, t.y, "SOURCE", "#fff1c7");
+        else if (t.role === "polarizer") drawTag(t.x, t.y, "POLARIZER", "#f7d894");
+        else if (t.role === "analyzer") drawTag(t.x, t.y, "ANALYZER", "#5ef2e4");
+      });
+
+      const span = this.level.bridgeSpan;
+      if (span) {
+        drawTag((span.x1 + span.x2) * 0.5, span.y, "TRANSPARENT BRIDGE", "#b7fff7");
+      }
+    }
+
     drawPolarizer(ctx, x, y, r, tile) {
       ctx.save();
       ctx.translate(x, y);
 
+      const isAnalyzer = tile.role === "analyzer";
+      const isPolNode = tile.role === "polarizer";
+
+      // Subtle distinct outer aura for Analyzer (cyan-bronze) vs Polarizer (gold)
+      if (isAnalyzer || isPolNode) {
+        ctx.strokeStyle = isAnalyzer ? "rgba(94, 242, 228, 0.42)" : "rgba(247, 216, 148, 0.4)";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(0, 0, r * 1.03, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
       // Warm bronze & quartz dial ring
       ctx.fillStyle = "rgba(44, 24, 15, 0.88)";
       const ringGrad = ctx.createLinearGradient(-r, -r, r, r);
-      ringGrad.addColorStop(0, tile.fixed ? "#9aa3b2" : "#f2cf83");
-      ringGrad.addColorStop(0.5, tile.fixed ? "#5d6573" : "#b88735");
-      ringGrad.addColorStop(1, tile.fixed ? "#3c434d" : "#6c4f1d");
+      if (isAnalyzer) {
+        ringGrad.addColorStop(0, "#7ffaf0");
+        ringGrad.addColorStop(0.5, tile.fixed ? "#4b8582" : "#25a39a");
+        ringGrad.addColorStop(1, "#184f4c");
+      } else {
+        ringGrad.addColorStop(0, tile.fixed ? "#9aa3b2" : "#f2cf83");
+        ringGrad.addColorStop(0.5, tile.fixed ? "#5d6573" : "#b88735");
+        ringGrad.addColorStop(1, tile.fixed ? "#3c434d" : "#6c4f1d");
+      }
 
       ctx.beginPath();
       ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
@@ -2065,7 +2214,11 @@
       ctx.clip();
       ctx.rotate(tile.visAngle);
 
-      ctx.strokeStyle = tile.fixed ? "rgba(195, 205, 222, 0.55)" : "rgba(242, 207, 131, 0.62)";
+      ctx.strokeStyle = isAnalyzer
+        ? "rgba(130, 245, 236, 0.56)"
+        : tile.fixed
+        ? "rgba(195, 205, 222, 0.55)"
+        : "rgba(242, 207, 131, 0.62)";
       ctx.lineWidth = 1.6;
       for (let off = -0.6; off <= 0.62; off += 0.24) {
         if (Math.abs(off) < 0.05) continue;
@@ -2076,7 +2229,7 @@
       }
 
       // Bright center transmission axis slit
-      ctx.strokeStyle = tile.fixed ? "#e6eef8" : "#fff1c7";
+      ctx.strokeStyle = isAnalyzer ? "#e3fffa" : tile.fixed ? "#e6eef8" : "#fff1c7";
       ctx.lineWidth = 3.2;
       ctx.beginPath();
       ctx.moveTo(-r * 0.76, 0);
@@ -2084,12 +2237,28 @@
       ctx.stroke();
       ctx.restore();
 
+      // Engraved P / A node badge on upper rim for two-node polariscope clarity
+      if (isPolNode || isAnalyzer) {
+        ctx.fillStyle = isAnalyzer ? "#123836" : "#3a240e";
+        ctx.strokeStyle = isAnalyzer ? "#5ef2e4" : "#f7d894";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.arc(0, -r * 0.88, 9, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = isAnalyzer ? "#b7fff7" : "#fff0c4";
+        ctx.font = "800 9px 'Segoe UI', system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(isAnalyzer ? "A" : "P", 0, -r * 0.88 + 0.5);
+      }
+
       // Small degree pill beneath rim
       ctx.fillStyle = "rgba(8, 12, 18, 0.9)";
       ctx.beginPath();
       ctx.roundRect(-14, r * 0.62, 28, 14, 7);
       ctx.fill();
-      ctx.fillStyle = tile.fixed ? "#cfd8e3" : "#f2cf83";
+      ctx.fillStyle = isAnalyzer ? "#7ffaf0" : tile.fixed ? "#cfd8e3" : "#f2cf83";
       ctx.font = "700 9px 'Segoe UI', system-ui, sans-serif";
       ctx.textAlign = "center";
       ctx.textBaseline = "middle";

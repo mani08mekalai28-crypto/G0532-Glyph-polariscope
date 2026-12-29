@@ -6,37 +6,44 @@
 
 (function () {
   const LEVELS = [
-    // Chamber 1: Simple introduction to Mirror + Polarizer
+    // Chamber 1: Clean Two-Node Polariscope Bench (Light Source -> Polarizer -> Transparent Bridge -> Analyzer -> Glyph)
     {
       name: "I. First Light",
-      subtitle: "Turn the mirror and align the polarizer slit to 45°.",
-      cols: 5,
+      subtitle: "Align Polarizer (P) and Analyzer (A) across the transparent bridge to 45°.",
+      cols: 6,
       rows: 3,
-      par: 2,
-      maxMoves: 6,
+      par: 3,
+      maxMoves: 8,
+      showSystemLabels: true,
+      bridgeSpan: { y: 1, x1: 2, x2: 4 },
       tiles: [
-        { type: "emitter", x: 0, y: 0, dir: 0, color: "white", pol: "unpol" },
-        { type: "mirror", x: 2, y: 0, state: 0, solution: 1 }, // / -> \ (goes Down)
-        { type: "mirror", x: 2, y: 2, state: 1, fixed: true }, // \ (Down -> Right)
-        { type: "polarizer", x: 3, y: 2, angle: 0, solution: 45 },
-        { type: "receiver", x: 4, y: 2, color: "white", pol: 45, glyph: 0 },
+        { type: "pillar", x: 1, y: 0 },
+        { type: "pillar", x: 4, y: 0 },
+        { type: "emitter", x: 0, y: 1, dir: 0, color: "white", pol: "unpol", role: "source" },
+        { type: "polarizer", x: 2, y: 1, angle: 0, solution: 45, role: "polarizer" },
+        { type: "polarizer", x: 4, y: 1, angle: 135, solution: 45, role: "analyzer" },
+        { type: "receiver", x: 5, y: 1, color: "white", pol: 45, glyph: 0 },
+        { type: "pillar", x: 1, y: 2 },
+        { type: "pillar", x: 4, y: 2 },
       ],
     },
 
-    // Chamber 2: The real-world Three-Polarizer Paradox!
+    // Chamber 2: The real-world Three-Polarizer Paradox across the transparent bridge!
     {
       name: "II. Crossed Fields",
-      subtitle: "A 90° polarizer blocks 0° light—unless a 45° slit bridges them.",
+      subtitle: "A 90° Analyzer blocks 0° light—unless Polarizer (P) at 45° bridges them.",
       cols: 6,
       rows: 3,
       par: 1,
       maxMoves: 5,
+      showSystemLabels: true,
+      bridgeSpan: { y: 1, x1: 2, x2: 4 },
       tiles: [
-        { type: "emitter", x: 0, y: 1, dir: 0, color: "amber", pol: 0 },
+        { type: "emitter", x: 0, y: 1, dir: 0, color: "amber", pol: 0, role: "source" },
         { type: "pillar", x: 1, y: 0 },
         { type: "pillar", x: 4, y: 2 },
-        { type: "polarizer", x: 2, y: 1, angle: 90, solution: 45 },
-        { type: "polarizer", x: 4, y: 1, angle: 90, fixed: true },
+        { type: "polarizer", x: 2, y: 1, angle: 90, solution: 45, role: "polarizer" },
+        { type: "polarizer", x: 4, y: 1, angle: 90, fixed: true, role: "analyzer" },
         { type: "receiver", x: 5, y: 1, color: "amber", pol: 90, glyph: 1 },
       ],
     },

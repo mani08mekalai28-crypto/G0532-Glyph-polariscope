@@ -193,6 +193,72 @@ body {
   text-shadow: 0 1px 8px rgba(48, 22, 10, 0.88);
 }
 
+/* Two-Node Polariscope Live Telemetry Micro-Pill */
+.polariscope-readout {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 4px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: rgba(48, 24, 14, 0.8);
+  border: 1px solid rgba(247, 216, 148, 0.34);
+  backdrop-filter: blur(6px);
+  font-size: 0.7rem;
+  letter-spacing: 0.05em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.ro-node {
+  font-weight: 700;
+}
+
+.ro-p {
+  color: #f7d894;
+}
+
+.ro-a {
+  color: #5ef2e4;
+}
+
+.ro-bridge {
+  color: rgba(190, 242, 238, 0.72);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+}
+
+.ro-sep {
+  color: rgba(247, 216, 148, 0.45);
+}
+
+.ro-metric {
+  color: rgba(251, 240, 220, 0.88);
+}
+
+.ro-trans {
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(247, 216, 148, 0.16);
+  color: var(--brass-bright);
+}
+
+.ro-trans.trans-full {
+  background: rgba(255, 190, 38, 0.25);
+  color: #ffe285;
+}
+
+.ro-trans.trans-half {
+  background: rgba(46, 230, 214, 0.2);
+  color: #8ffff4;
+}
+
+.ro-trans.trans-blocked {
+  background: rgba(255, 107, 107, 0.22);
+  color: #ffb0a8;
+}
+
 /* Bottom Dock: Inspector + Player Controls (Always visible on single screen) */
 .bottom-dock {
   position: absolute;
