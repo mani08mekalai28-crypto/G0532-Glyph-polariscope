@@ -248,6 +248,22 @@
       this.elRoDelta = document.getElementById("ro-delta");
       this.elRoTrans = document.getElementById("ro-trans");
 
+      // Clickable P / A node selector pills in the live two-node readout bar
+      if (this.elRoP) {
+        this.elRoP.addEventListener("click", () => {
+          if (!this.started || this.won || this.gameOver) return;
+          const pNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "polarizer");
+          if (pNode) this.selectNode(pNode, true);
+        });
+      }
+      if (this.elRoA) {
+        this.elRoA.addEventListener("click", () => {
+          if (!this.started || this.won || this.gameOver) return;
+          const aNode = this.tiles.find((t) => t.type === "polarizer" && t.role === "analyzer");
+          if (aNode) this.selectNode(aNode, true);
+        });
+      }
+
       this.elTitleOverlay = document.getElementById("title-overlay");
       this.elInstructionsOverlay = document.getElementById("instructions-overlay");
       this.elExitOverlay = document.getElementById("exit-overlay");
@@ -661,8 +677,8 @@
       const hit = this.pickCell(e.clientX, e.clientY);
       this.hoverKey = hit ? hit.key : null;
       const tile = hit ? this.tileMap.get(hit.key) : null;
-      this.canvas.style.cursor = isRotatable(tile) && !this.won && !this.gameOver ? "pointer" : "default";
-      this.updateInspector(tile);
+      this.canvas.style.cursor = tile && !this.won && !this.gameOver ? "pointer" : "default";
+      this.updateInspector(tile || (this.selectedKey ? this.tileMap.get(this.selectedKey) : null));
     }
 
     getRotatableTiles() {
@@ -739,16 +755,79 @@
       if (tile) this.rotateTile(tile, reverse);
     }
 
+    selectNode(tile, withFeedback = true) {
+      if (!tile) return;
+      const key = `${tile.x},${tile.y}`;
+      this.selectedKey = key;
+      const pos = this.cellCenter(tile.x, tile.y);
+
+      if (withFeedback) {
+        this.audio.ensureContext();
+        const isRot = isRotatable(tile);
+        const col =
+          tile.role === "analyzer"
+            ? "#5ef2e4"
+            : tile.type === "emitter"
+            ? (COLORS[tile.color] || COLORS.white).glow
+            : isRot
+            ? "#f7d894"
+            : "#e6b87d";
+
+        if (tile.type === "emitter") {
+          // Calibration light pulse burst when player clicks the Light Source node
+          this.audio.playClick(1.28);
+          this.spawnSparks(pos.x, pos.y, col, 14);
+          this.shockwaves.push({
+            x: pos.x,
+            y: pos.y,
+            r: this.board.cell * 0.18,
+            maxR: this.board.cell * 0.92,
+            color: col,
+            life: 0.9,
+          });
+        } else {
+          this.audio.playClick(isRot ? 1.18 : 0.92);
+          this.shockwaves.push({
+            x: pos.x,
+            y: pos.y,
+            r: this.board.cell * 0.22,
+            maxR: this.board.cell * 0.64,
+            color: col,
+            life: 0.72,
+          });
+        }
+      }
+
+      this.updateTwoNodeReadout();
+      this.updateInspector(tile);
+    }
+
     onPointerDown(e) {
       if (!this.started || this.won || this.gameOver) return;
       if (!this.elLevelsOverlay.classList.contains("hidden")) return;
       const hit = this.pickCell(e.clientX, e.clientY);
       if (!hit) return;
       const tile = this.tileMap.get(hit.key);
-      if (!isRotatable(tile)) return;
+      if (!tile) return;
 
       const reverse = e.button === 2 || e.shiftKey;
-      this.rotateTile(tile, reverse);
+
+      // Rotatable optical nodes:
+      // - Right-click / Shift+Click: select & rotate counter-clockwise immediately
+      // - Left-click on an unselected node: SELECT cleanly (0 moves spent)
+      // - Left-click on the already-selected node: ROTATE clockwise (+45° / flip)
+      if (isRotatable(tile)) {
+        if (reverse || this.selectedKey === hit.key) {
+          this.rotateTile(tile, reverse);
+        } else {
+          this.selectNode(tile, true);
+        }
+        return;
+      }
+
+      // Non-rotatable nodes (Light Source, Fixed Analyzer, Receiver, Filter, Pillar):
+      // Select & inspect interactively with audio/visual feedback (0 moves spent)
+      this.selectNode(tile, true);
     }
 
     onWheel(e) {
@@ -1121,30 +1200,41 @@
       this.elRoTrans.classList.toggle("trans-full", transPct === 100);
       this.elRoTrans.classList.toggle("trans-half", transPct > 0 && transPct < 100);
       this.elRoTrans.classList.toggle("trans-blocked", transPct === 0);
+
+      const pKey = `${pNode.x},${pNode.y}`;
+      const aKey = `${aNode.x},${aNode.y}`;
+      this.elRoP.classList.toggle("selected", this.selectedKey === pKey);
+      this.elRoA.classList.toggle("selected", this.selectedKey === aKey);
     }
 
     updateInspector(tile) {
       if (!tile) {
-        this.elInspectorText.textContent = "Click / Wheel / Arrow Keys rotate · Tab switches cross-filter";
+        this.elInspectorText.textContent = "Click a node to select · Click again / Wheel / Arrows rotate · Tab cycles";
         this.elInspectorDot.style.background = "#d4a656";
         this.elInspectorDot.style.boxShadow = "0 0 8px #d4a656";
         return;
       }
 
+      const isSelected = `${tile.x},${tile.y}` === this.selectedKey;
       const lockTag = tile.fixed ? " (Fixed)" : "";
+      const selAction = tile.fixed
+        ? ""
+        : isSelected
+        ? " · Click / Wheel / Arrows rotate"
+        : " · Click to select";
       let text = "";
       let dotColor = "#d4a656";
 
       if (tile.type === "emitter") {
         dotColor = COLORS[tile.color].hex;
         const srcLabel = tile.role === "source" ? "Light Source" : "Emitter";
-        text = `${srcLabel} · ${COLORS[tile.color].label} · ${POL_LABELS[tile.pol]}`;
+        text = `${srcLabel} · ${COLORS[tile.color].label} · ${POL_LABELS[tile.pol]} · Click to pulse`;
       } else if (tile.type === "mirror") {
         dotColor = "#cfe6f5";
-        text = `Mirror${lockTag} · ${tile.state === 0 ? "Slash (/)" : "Backslash (\\)"}${tile.fixed ? "" : " · Click to flip"}`;
+        text = `Mirror${lockTag} · ${tile.state === 0 ? "Slash (/)" : "Backslash (\\)"}${selAction}`;
       } else if (tile.type === "splitter") {
         dotColor = "#ff8fb8";
-        text = `Beam Splitter${lockTag} · ${tile.state === 0 ? "Slash (/)" : "Backslash (\\)"}${tile.fixed ? "" : " · Transmits & reflects"}`;
+        text = `Beam Splitter${lockTag} · ${tile.state === 0 ? "Slash (/)" : "Backslash (\\)"}${selAction}`;
       } else if (tile.type === "polarizer") {
         const isAnalyzer = tile.role === "analyzer";
         const isPolNode = tile.role === "polarizer";
@@ -1154,10 +1244,10 @@
           : isPolNode
           ? "Node 1 · Polarizer (P)"
           : "Polarizer Slit";
-        text = `${nodeLabel}${lockTag} · ${tile.angle}°${tile.fixed ? "" : " · Click +45° / Right-click -45°"}`;
+        text = `${nodeLabel}${lockTag} · ${tile.angle}°${selAction}`;
       } else if (tile.type === "waveplate") {
         dotColor = "#2ee6d6";
-        text = `Mica Waveplate${lockTag} · ${tile.state === 0 ? "+45° CW (↻)" : "-45° CCW (↺)"}${tile.fixed ? "" : " · Click to toggle"}`;
+        text = `Mica Waveplate${lockTag} · ${tile.state === 0 ? "+45° CW (↻)" : "-45° CCW (↺)"}${selAction}`;
       } else if (tile.type === "filter") {
         dotColor = COLORS[tile.color].hex;
         text = `Dichroic Filter · Tints white beams ${COLORS[tile.color].label}`;
@@ -1933,7 +2023,7 @@
         const tile = this.tiles[i];
         const key = `${tile.x},${tile.y}`;
         const p = this.cellCenter(tile.x, tile.y);
-        const isHover = key === this.hoverKey && isRotatable(tile) && !this.won;
+        const isHover = key === this.hoverKey && !this.won && !this.gameOver;
         const isHint = key === this.hintKey;
 
         // Hint beacon ring
@@ -1949,31 +2039,36 @@
           ctx.restore();
         }
 
-        // Selected cross-filter reticle (controlled by Arrow Keys / Wheel / Click)
-        const isSelected = key === this.selectedKey && isRotatable(tile) && !this.won && !this.gameOver;
+        // Selected node reticle (works on ANY polariscope node; shows rotation chevrons on rotatable ones)
+        const isSelected = key === this.selectedKey && !this.won && !this.gameOver;
         if (isSelected) {
           const sp = 0.6 + 0.4 * Math.sin(this.time * 4.5);
+          const rot = isRotatable(tile);
           ctx.save();
-          ctx.strokeStyle = `rgba(94, 242, 228, ${0.48 + 0.34 * sp})`;
+          ctx.strokeStyle = rot
+            ? `rgba(94, 242, 228, ${0.5 + 0.34 * sp})`
+            : `rgba(247, 216, 148, ${0.46 + 0.32 * sp})`;
           ctx.lineWidth = 2.2;
-          ctx.setLineDash([8, 6]);
+          ctx.setLineDash(rot ? [8, 6] : [4, 5]);
           ctx.beginPath();
-          ctx.arc(p.x, p.y, r * 1.18, -this.time * 0.4, -this.time * 0.4 + Math.PI * 2);
+          ctx.arc(p.x, p.y, r * 1.18, -this.time * (rot ? 0.4 : 0.2), -this.time * (rot ? 0.4 : 0.2) + Math.PI * 2);
           ctx.stroke();
           ctx.setLineDash([]);
 
-          // Tiny left/right directional rotation chevron ticks indicating arrow-key control
-          ctx.fillStyle = `rgba(247, 216, 148, ${0.65 + 0.3 * sp})`;
-          [-1, 1].forEach((side) => {
-            const tx = p.x + side * r * 1.32;
-            const ty = p.y;
-            ctx.beginPath();
-            ctx.moveTo(tx + side * 4, ty);
-            ctx.lineTo(tx - side * 2, ty - 4);
-            ctx.lineTo(tx - side * 2, ty + 4);
-            ctx.closePath();
-            ctx.fill();
-          });
+          // Tiny left/right directional rotation chevron ticks indicating arrow-key control on rotatable nodes
+          if (rot) {
+            ctx.fillStyle = `rgba(247, 216, 148, ${0.65 + 0.3 * sp})`;
+            [-1, 1].forEach((side) => {
+              const tx = p.x + side * r * 1.32;
+              const ty = p.y;
+              ctx.beginPath();
+              ctx.moveTo(tx + side * 4, ty);
+              ctx.lineTo(tx - side * 2, ty - 4);
+              ctx.lineTo(tx - side * 2, ty + 4);
+              ctx.closePath();
+              ctx.fill();
+            });
+          }
           ctx.restore();
         }
 

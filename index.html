@@ -69,9 +69,9 @@
         <span class="chamber-name" id="chamber-name">I. First Light</span>
         <span class="chamber-sub" id="chamber-sub">Align Polarizer (P) and Analyzer (A) across the transparent bridge to 45°.</span>
         <div class="polariscope-readout hidden" id="polariscope-readout" aria-live="polite">
-          <span class="ro-node ro-p" id="ro-p">P: 0°</span>
+          <button type="button" class="ro-node ro-node-btn ro-p" id="ro-p" title="Click to select Node 1: Polarizer (P)">P: 0°</button>
           <span class="ro-bridge">══ BRIDGE ══</span>
-          <span class="ro-node ro-a" id="ro-a">A: 135°</span>
+          <button type="button" class="ro-node ro-node-btn ro-a" id="ro-a" title="Click to select Node 2: Analyzer (A)">A: 135°</button>
           <span class="ro-sep">·</span>
           <span class="ro-metric" id="ro-delta">Δθ 45°</span>
           <span class="ro-trans" id="ro-trans">50%</span>
@@ -82,7 +82,7 @@
       <div class="bottom-dock" id="bottom-dock" aria-label="Player controls and optical inspector">
         <div class="inspector-bar" id="inspector-bar">
           <span class="inspector-dot" id="inspector-dot"></span>
-          <span id="inspector-text">Click / Wheel / Arrow Keys rotate · Tab switches cross-filter</span>
+          <span id="inspector-text">Click a node to select · Click again / Wheel / Arrows rotate · Tab cycles</span>
         </div>
 
         <div class="controls-row" role="toolbar" aria-label="Chamber controls">

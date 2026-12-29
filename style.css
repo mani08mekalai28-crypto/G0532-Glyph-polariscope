@@ -208,10 +208,40 @@ body {
   letter-spacing: 0.05em;
   color: var(--ink);
   font-variant-numeric: tabular-nums;
+  pointer-events: auto;
 }
 
 .ro-node {
   font-weight: 700;
+}
+
+.ro-node-btn {
+  border: 1px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  font-size: inherit;
+  letter-spacing: inherit;
+  padding: 2px 7px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.ro-node-btn:hover {
+  background: rgba(255, 224, 158, 0.14);
+  transform: translateY(-1px);
+}
+
+.ro-p.selected {
+  background: rgba(247, 216, 148, 0.2);
+  border-color: rgba(247, 216, 148, 0.75);
+  box-shadow: 0 0 8px rgba(247, 216, 148, 0.35);
+}
+
+.ro-a.selected {
+  background: rgba(94, 242, 228, 0.18);
+  border-color: rgba(94, 242, 228, 0.72);
+  box-shadow: 0 0 8px rgba(94, 242, 228, 0.32);
 }
 
 .ro-p {
