@@ -1412,9 +1412,10 @@
     }
 
     // Spawn roaming desert environmental hazard sprites (Dust Devil / Solar Ember orbs) inside the court
+    // Keep Level 1 beginner-friendly with NO active desert wind hazards.
     initHazards(levelIdx) {
       this.hazards = [];
-      const count = levelIdx === 0 ? 1 : levelIdx < 4 ? 2 : 3;
+      const count = levelIdx === 0 ? 0 : levelIdx < 4 ? 2 : 3;
       const rand = this.seededRand(levelIdx * 31 + 11);
       for (let i = 0; i < count; i++) {
         const angle = (i / count) * Math.PI * 2 + rand() * 0.8;
