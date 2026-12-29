@@ -132,6 +132,7 @@
       this.shockwaves = [];
       this.dust = [];
       this.hazards = [];
+      this.windGusts = [];
       this.collisionCooldown = new Map();
       this.collisionFlash = new Map();
       this.collisionCount = 0;
@@ -527,6 +528,7 @@
       this.computeLayout();
       this.buildDesertRuins(idx);
       this.initHazards(idx);
+      this.initWindGusts(idx);
       this.selectDefaultFilter();
       this.traceOptics(false);
       if (enterState) {
@@ -1391,6 +1393,7 @@
 
       // Update environmental hazard sprites & run sprite collision detection against interactive objects
       this.updateHazards(dt);
+      this.updateWindGusts(dt);
 
       // Dust motes blowing softly across desert court driven by the live Ebb/Flood current
       for (let i = 0; i < this.dust.length; i++) {
@@ -1615,6 +1618,90 @@
       ctx.restore();
     }
 
+    // Active eroding desert wind bands sweeping across the arena (disabled on Level 1 to keep it beginner-friendly)
+    initWindGusts(levelIdx) {
+      this.windGusts = [];
+      if (levelIdx === 0) return;
+      const count = levelIdx < 4 ? 2 : 3;
+      const rand = this.seededRand(levelIdx * 43 + 7);
+      for (let i = 0; i < count; i++) {
+        this.windGusts.push({
+          x: this.board.cx + (rand() - 0.5) * this.board.ringR * 1.4,
+          yFrac: 0.22 + (i + 0.5) / count * 0.56,
+          len: this.board.cell * (1.8 + rand() * 1.2),
+          h: Math.max(12, this.board.cell * 0.22),
+          speed: 95 + rand() * 55,
+          alpha: 0.2 + rand() * 0.16,
+          phase: rand() * Math.PI * 2,
+        });
+      }
+    }
+
+    updateWindGusts(dt) {
+      if (!this.windGusts || this.windGusts.length === 0) return;
+      const { cx, cy, ringR, cell } = this.board;
+      const leftBound = cx - ringR * 1.15;
+      const rightBound = cx + ringR * 1.15;
+
+      for (let i = 0; i < this.windGusts.length; i++) {
+        const g = this.windGusts[i];
+        g.x += g.speed * this.tideDir * dt;
+        const gy = cy - ringR + g.yFrac * ringR * 2;
+        if (this.tideDir >= 0 && g.x - g.len > rightBound) g.x = leftBound - g.len * 0.4;
+        if (this.tideDir < 0 && g.x + g.len < leftBound) g.x = rightBound + g.len * 0.4;
+
+        // Emit subtle eroding sand sparks when a wind gust brushes over an optical tile
+        for (let j = 0; j < this.tiles.length; j++) {
+          const tile = this.tiles[j];
+          const p = this.cellCenter(tile.x, tile.y);
+          if (Math.abs(p.x - g.x) < g.len * 0.35 && Math.abs(p.y - gy) < cell * 0.36) {
+            if (Math.random() < dt * 3.5) {
+              this.spawnSparks(p.x, p.y, "#e8b474", 1);
+            }
+          }
+        }
+      }
+    }
+
+    drawWindGusts(ctx) {
+      if (!this.windGusts || this.windGusts.length === 0) return;
+      const { cx, cy, ringR } = this.board;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(cx, cy, ringR - 2, 0, Math.PI * 2);
+      ctx.clip();
+
+      for (let i = 0; i < this.windGusts.length; i++) {
+        const g = this.windGusts[i];
+        const gy = cy - ringR + g.yFrac * ringR * 2;
+        const dir = this.tideDir >= 0 ? 1 : -1;
+        const x1 = g.x - dir * g.len * 0.5;
+        const x2 = g.x + dir * g.len * 0.5;
+
+        const grad = ctx.createLinearGradient(x1, gy, x2, gy);
+        grad.addColorStop(0, "rgba(242, 198, 134, 0)");
+        grad.addColorStop(0.45, `rgba(242, 198, 134, ${g.alpha})`);
+        grad.addColorStop(0.85, `rgba(255, 226, 172, ${g.alpha * 1.15})`);
+        grad.addColorStop(1, "rgba(255, 226, 172, 0)");
+
+        ctx.strokeStyle = grad;
+        ctx.lineCap = "round";
+        ctx.lineWidth = g.h * 0.24;
+        const wave = Math.sin(this.time * 4.5 + g.phase) * 6;
+        ctx.beginPath();
+        ctx.moveTo(x1, gy + wave);
+        ctx.quadraticCurveTo(g.x, gy - wave, x2, gy + wave * 0.5);
+        ctx.stroke();
+
+        ctx.lineWidth = g.h * 0.1;
+        ctx.beginPath();
+        ctx.moveTo(x1 + dir * 14, gy - 7 - wave * 0.5);
+        ctx.quadraticCurveTo(g.x, gy - 4 + wave * 0.6, x2 - dir * 10, gy - 8);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     render() {
       const ctx = this.ctx;
       const { viewW, viewH } = this;
@@ -1629,6 +1716,7 @@
       this.drawBlockedEffects(ctx);
       this.drawTiles(ctx);
       this.drawHazards(ctx);
+      this.drawWindGusts(ctx);
       this.drawTwoNodeLabels(ctx);
       this.drawShockwaves(ctx);
       this.drawParticles(ctx);
